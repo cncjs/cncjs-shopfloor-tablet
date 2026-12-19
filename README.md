@@ -23,15 +23,19 @@ v3 has no build step. The browser loads the files in `src/` as they are, so cncj
 
 3. Restart cncjs and open `http://<host>:8000/tablet/`. After changing a file, reload the page.
 
-Run the unit tests with Node.js 18 or later:
+Run the unit tests with Node.js 18 or later (no `npm install` needed, there are no dependencies):
 
 ```bash
 npm test
 ```
 
+To run a single test file: `node --test test/connection.test.js`.
+
 ## Credits
 
-Versions 1 and 2 were written by Mitch Bradley. Version 3 reuses ideas and code from his [WebUI-tablet-extension](https://github.com/MitchBradley/WebUI-tablet-extension) for FluidNC, and layout ideas from [cncjs-raspi-tablet](https://github.com/chrisrossx/cncjs-raspi-tablet) by chrisrossx.
+cncjs-shopfloor-tablet was created by cheton; versions 1 and 2 were written mostly by Mitch Bradley. See the [contributors](https://github.com/cncjs/cncjs-shopfloor-tablet/graphs/contributors) for everyone who helped.
+
+Version 3 reuses ideas and code from his [WebUI-tablet-extension](https://github.com/MitchBradley/WebUI-tablet-extension) for FluidNC, and layout ideas from [cncjs-raspi-tablet](https://github.com/chrisrossx/cncjs-raspi-tablet) by chrisrossx.
 
 ## License
 
