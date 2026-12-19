@@ -1,0 +1,53 @@
+/*
+ * Color tokens for light and dark mode.
+ *
+ * The active mode is set as data-color-mode="light" or "dark" on <html>, the
+ * same attribute cncjs uses. Values follow the cncjs color-mode tokens where
+ * they meet WCAG contrast (4.5:1 for text) on this UI's larger, touch-sized
+ * controls; otherwise they are adjusted for contrast.
+ *
+ * To theme a new surface, add its token to both blocks.
+ */
+
+:root,
+[data-color-mode="light"] {
+    color-scheme: light;
+    --bg: #f6f7f8;              /* cncjs --color-panel-bg */
+    --surface: #ffffff;         /* cncjs --color-surface */
+    --surface-2: #eceff1;
+    --border: #d0d5da;
+    --text: #222222;            /* cncjs --color-text */
+    --muted: #5f6b76;
+    --accent: #0275d8;          /* cncjs --color-status-info-text */
+    --accent-text: #ffffff;
+    --accent-soft: #deecfd;     /* cncjs --color-tree-selected-bg */
+    --ok: #1e7e34;
+    --ok-soft: #e3f4e8;
+    --warn: #856404;            /* cncjs --color-warning-text */
+    --warn-soft: #fff9e6;       /* cncjs --color-warning-bg */
+    --danger: #c9302c;          /* cncjs --color-status-danger-text */
+    --danger-soft: #fff5f5;     /* cncjs --color-danger-bg */
+    --rapid: #c2410c;
+    --shadow: rgba(0, 0, 0, .15);
+}
+
+[data-color-mode="dark"] {
+    color-scheme: dark;
+    --bg: #181818;              /* cncjs --color-panel-bg */
+    --surface: #252526;         /* cncjs --color-surface */
+    --surface-2: #323233;       /* cncjs --color-surface-hover */
+    --border: #3c3c3c;          /* cncjs --color-border */
+    --text: #e4e4e4;            /* cncjs --color-text */
+    --muted: #a8a8a8;
+    --accent: #6ea8f0;          /* cncjs --color-status-info-text */
+    --accent-text: #0b1a2a;
+    --accent-soft: #14263a;     /* cncjs --color-info-bg */
+    --ok: #5cc98a;
+    --ok-soft: #173225;
+    --warn: #e6c35c;            /* cncjs --color-warning-text */
+    --warn-soft: #3a3010;       /* cncjs --color-warning-bg */
+    --danger: #e57373;          /* cncjs --color-status-danger-text */
+    --danger-soft: #3a1a1a;     /* cncjs --color-danger-bg */
+    --rapid: #ff8a6b;
+    --shadow: rgba(0, 0, 0, .5);
+}
