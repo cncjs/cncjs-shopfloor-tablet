@@ -1,0 +1,81 @@
+/*
+ * Settings of this UI, kept per device in localStorage.
+ *
+ * They are separate from the cncjs settings on purpose: a phone and a shop
+ * tablet usually want different jog steps or color modes. Settings that
+ * belong to the machine (macros, the cncjs color mode) are read from cncjs.
+ */
+
+export const STORAGE_KEY = 'cncjs-shopfloor-tablet';
+
+export const DEFAULT_SETTINGS = Object.freeze({
+    // 'cncjs' follows the color mode set in cncjs; 'light', 'dark' or 'system' override it.
+    colorMode: 'cncjs',
+    // The mode applied last time, used at startup to avoid a flash of the wrong colors.
+    appliedColorMode: 'light',
+    // Open the last port automatically when the page loads.
+    autoConnect: true,
+    port: '',
+    baudrate: 115200,
+    controllerType: 'Grbl'
+});
+
+/**
+ * @brief Reads the settings, filling in defaults for anything missing or unreadable.
+ * @param storage - a Storage object, localStorage by default
+ * @return the settings object
+ */
+export function loadSettings(storage = globalThis.localStorage) {
+    try {
+        const saved = JSON.parse(storage?.getItem(STORAGE_KEY) || '{}');
+        return { ...DEFAULT_SETTINGS, ...(saved && typeof saved === 'object' ? saved : {}) };
+    } catch {
+        return { ...DEFAULT_SETTINGS };
+    }
+}
+
+/**
+ * @brief Creates the settings store.
+ * @param storage - a Storage object, localStorage by default
+ * @return an object with get(), update(fields) and subscribe(listener)
+ */
+export function createSettings(storage = globalThis.localStorage) {
+    let settings = loadSettings(storage);
+    const listeners = new Set();
+
+    return {
+        /**
+         * @brief Returns the current settings; treat them as read-only.
+         * @return the settings object
+         */
+        get() {
+            return settings;
+        },
+
+        /**
+         * @brief Changes settings, saves them and notifies listeners.
+         * @param fields - settings to change
+         */
+        update(fields) {
+            settings = { ...settings, ...fields };
+            try {
+                storage?.setItem(STORAGE_KEY, JSON.stringify(settings));
+            } catch {
+                // Private browsing or a full storage: keep working with the settings in memory.
+            }
+            for (const listener of [...listeners]) {
+                listener(settings);
+            }
+        },
+
+        /**
+         * @brief Registers a listener called with the settings after every update.
+         * @param listener - the function to call
+         * @return a function that removes the listener
+         */
+        subscribe(listener) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        }
+    };
+}

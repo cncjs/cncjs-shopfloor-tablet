@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <title>cncjs shopfloor</title>
+    <script>
+        // Apply the color mode used last time before anything renders, so there is no light flash.
+        try {
+            var saved = JSON.parse(localStorage.getItem('cncjs-shopfloor-tablet') || '{}');
+            if (saved.appliedColorMode === 'dark' || saved.appliedColorMode === 'light') {
+                document.documentElement.setAttribute('data-color-mode', saved.appliedColorMode);
+            }
+        } catch (e) {
+            // Unreadable settings: keep the light default.
+        }
+    </script>
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/app.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="js/main.js"></script>
+</head>
+<body data-layout="phone" data-tab="connect">
+    <header class="app-header">
+        <span id="state-pill" class="pill muted" role="status">Connecting</span>
+        <span id="port-label" class="label port-label"></span>
+        <nav class="header-tabs" aria-label="Main">
+            <a class="header-tab" href="#/machine" data-tab="machine">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
+                Machine
+            </a>
+            <a class="header-tab" href="#/mdi" data-tab="mdi">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l6 6-6 6M12 18h8"/></svg>
+                MDI
+            </a>
+            <a class="header-tab" href="#/files" data-tab="files">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                Files
+            </a>
+            <a class="header-tab" href="#/probe" data-tab="probe">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 20h16M7 17h10"/></svg>
+                Probe
+            </a>
+            <a class="header-tab" href="#/settings" data-tab="settings">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+                Settings
+            </a>
+        </nav>
+        <div id="alarm-actions" class="header-actions" hidden>
+            <button id="alarm-reset" type="button" class="btn">Reset</button>
+            <button id="alarm-unlock" type="button" class="btn primary">Unlock</button>
+        </div>
+        <a class="icon-btn settings-link" href="#/settings" data-tab="settings" aria-label="Settings">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+        </a>
+    </header>
+
+    <main id="panels" class="panels">
+        <div id="fatal" class="banner danger" role="alert" hidden>
+            <span class="grow"><strong>Cannot start</strong><span data-fatal-text></span></span>
+        </div>
+
+        <section class="panel connect-panel" data-panel="connect" aria-labelledby="connect-title">
+            <div>
+                <h1 id="connect-title" class="panel-heading">Connect to controller</h1>
+                <p class="muted" style="margin: 4px 0 0">Pick the port your machine is on.</p>
+            </div>
+            <div id="lost-banner" class="banner danger" role="alert" hidden>
+                <span class="grow"><strong>Connection to the machine was lost</strong>Check the machine before you reconnect.</span>
+                <button id="reconnect-button" type="button" class="btn primary">Reconnect</button>
+            </div>
+            <div class="stack" style="gap: 8px">
+                <div class="row">
+                    <h2 class="section-title grow">Port</h2>
+                    <button id="refresh-ports" type="button" class="icon-btn" aria-label="Refresh ports">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>
+                    </button>
+                </div>
+                <div id="port-list" class="card list" role="radiogroup" aria-label="Serial port"></div>
+                <p id="no-ports" class="label" hidden>No serial ports found. Check the USB cable, then refresh.</p>
+            </div>
+            <div class="stack" style="gap: 8px">
+                <h2 class="section-title">Controller</h2>
+                <div id="controller-seg" class="seg" role="group" aria-label="Controller"></div>
+            </div>
+            <div class="row">
+                <label for="baud-select" class="section-title grow">Baud rate</label>
+                <select id="baud-select" class="field mono" style="width: 150px"></select>
+            </div>
+            <div class="row card card-padded">
+                <span class="grow"><strong style="display: block">Connect automatically</strong><span class="label">Open this port when the page loads</span></span>
+                <button id="auto-connect" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Connect automatically"></button>
+            </div>
+            <p id="connect-error" class="label" style="color: var(--danger)" role="alert" hidden></p>
+            <button id="connect-button" type="button" class="btn primary large">Connect</button>
+            <a href="/" class="label" style="color: var(--accent); text-align: center">Open the full cncjs interface</a>
+        </section>
+
+        <section class="panel" data-panel="jog" aria-label="Jog" hidden>
+            <div class="card placeholder">Jogging, positions and work offsets are being built.</div>
+        </section>
+        <section class="panel" data-panel="run" aria-label="Run" hidden>
+            <div class="card placeholder">Running jobs, the toolpath and overrides are being built.</div>
+        </section>
+        <section class="panel" data-panel="mdi" aria-label="MDI" hidden>
+            <div class="card placeholder">MDI, the console and macros are being built.</div>
+        </section>
+        <section class="panel" data-panel="files" aria-label="Files" hidden>
+            <div class="card placeholder">The file browser is being built.</div>
+        </section>
+        <section class="panel" data-panel="probe" aria-label="Probe" hidden>
+            <div class="card placeholder">The probe wizard is being built.</div>
+        </section>
+
+        <section class="panel" data-panel="settings" aria-labelledby="settings-title" hidden>
+            <h1 id="settings-title" class="panel-heading">Settings</h1>
+            <h2 class="section-title">Appearance</h2>
+            <div class="card card-padded">
+                <div class="setting-row">
+                    <span class="setting-label">Color mode</span>
+                    <div id="color-mode-seg" class="seg" role="group" aria-label="Color mode" style="flex: 1 1 300px; max-width: 420px"></div>
+                </div>
+            </div>
+            <h2 class="section-title">Machine</h2>
+            <div class="card card-padded">
+                <div class="setting-row">
+                    <span class="grow"><span style="display: block">Connection</span><span id="settings-connection" class="label mono"></span></span>
+                    <button id="disconnect-button" type="button" class="btn ghost" hidden>Disconnect</button>
+                </div>
+            </div>
+            <p class="label">Version <span id="app-version"></span></p>
+        </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Main">
+        <a href="#/jog" data-tab="jog">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
+            Jog
+        </a>
+        <a href="#/run" data-tab="run">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>
+            Run
+        </a>
+        <a href="#/mdi" data-tab="mdi">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l6 6-6 6M12 18h8"/></svg>
+            MDI
+        </a>
+        <a href="#/files" data-tab="files">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            Files
+        </a>
+        <a href="#/probe" data-tab="probe">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 20h16M7 17h10"/></svg>
+            Probe
+        </a>
+    </nav>
+</body>
+</html>

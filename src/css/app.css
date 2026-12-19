@@ -147,6 +147,10 @@ select {
     display: none;
 }
 
+.settings-link[aria-current="page"] {
+    color: var(--accent);
+}
+
 .header-tab {
     display: inline-flex;
     align-items: center;
@@ -244,6 +248,11 @@ select {
     padding: 12px 14px;
 }
 
+/* Lists inside a card: keep row highlights inside the rounded corners. */
+.card.list {
+    overflow: hidden;
+}
+
 .list-item {
     display: flex;
     align-items: center;
@@ -267,11 +276,16 @@ label.list-item {
 
 .setting-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
     min-height: 56px;
     padding: 6px 0;
     border-top: 1px solid var(--border);
+}
+
+.setting-label {
+    flex: 1 1 140px;
 }
 
 .setting-row:first-child {

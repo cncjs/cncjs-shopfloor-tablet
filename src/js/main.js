@@ -1,0 +1,86 @@
+/*
+ * Entry point: signs in, connects to cncjs and wires the views together.
+ */
+
+import { createModel } from './model.js';
+import { CncConnection } from './connection.js';
+import { signIn, loginUrl } from './session.js';
+import { createSettings } from './settings.js';
+import { createColorMode } from './color-mode.js';
+import { createRouter } from './router.js';
+import { mountHeader } from './views/header.js';
+import { mountConnectPanel } from './views/connect.js';
+import { mountSettingsPanel } from './views/settings-panel.js';
+
+export const VERSION = '3.0.0-alpha.0';
+
+/**
+ * @brief Shows a message that stops the app, e.g. when the server cannot be reached.
+ * @param message - the text to show
+ */
+function showFatal(message) {
+    const box = document.getElementById('fatal');
+    box.querySelector('[data-fatal-text]').textContent = message;
+    box.hidden = false;
+    for (const panel of document.querySelectorAll('[data-panel]')) {
+        panel.hidden = true;
+    }
+}
+
+/**
+ * @brief Returns whether a Socket.IO error means the session is no longer valid.
+ * @param reason - the error text
+ * @return true when the user has to sign in again
+ */
+function isAuthError(reason) {
+    return /jwt|unauthori[sz]ed|invalid token/i.test(String(reason));
+}
+
+/**
+ * @brief Starts the app.
+ */
+async function boot() {
+    const settings = createSettings();
+    const model = createModel();
+    const router = createRouter({ win: window });
+    // Until signed in, the cncjs color mode is unknown; the device preference stands in.
+    const colorMode = createColorMode({ settings, win: window });
+    colorMode.apply();
+
+    if (typeof window.io !== 'function') {
+        showFatal('The cncjs server did not provide Socket.IO. Open this page from the cncjs server, e.g. http://cnc-pi:8000/tablet/.');
+        return;
+    }
+
+    const session = await signIn();
+    if (!session.ok) {
+        if (session.status === 401) {
+            // cncjs has user accounts enabled: sign in there, then come back.
+            window.location.replace(loginUrl());
+            return;
+        }
+        showFatal('Cannot reach the cncjs server. Check that cncjs is running, then reload this page.');
+        return;
+    }
+
+    colorMode.setToken(session.token);
+    colorMode.refreshFromCncjs();
+
+    const connection = new CncConnection({ io: window.io, model });
+    mountHeader({ model, connection });
+    mountConnectPanel({ model, connection, settings });
+    mountSettingsPanel({ model, connection, settings, version: VERSION });
+
+    model.subscribe(['connection'], (conn) => {
+        router.setOnline(conn.status === 'open' || conn.status === 'restoring');
+    });
+    model.subscribe(['server'], (server) => {
+        if (server.status === 'error' && isAuthError(server.reason)) {
+            window.location.replace(loginUrl());
+        }
+    });
+
+    connection.connect(session.token);
+}
+
+boot();
