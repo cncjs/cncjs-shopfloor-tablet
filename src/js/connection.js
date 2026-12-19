@@ -1,0 +1,255 @@
+/*
+ * Adapter between the cncjs server and the machine model.
+ *
+ * It owns the Socket.IO connection, keeps the model up to date from the
+ * server's events, and offers the few calls the views need to talk to the
+ * machine. It follows the cncjs client (src/app/lib/controller/Controller.js)
+ * where behavior matters:
+ *
+ * - After a transport loss (network drop, tablet asleep), Socket.IO
+ *   reconnects by itself. If a serial port was open, the adapter re-attaches
+ *   to it with the server's `attach` event instead of opening it again.
+ * - An explicit disconnect by the client or the server does not re-attach.
+ * - A serial port closed with `lost: true` was lost (power, cable), not
+ *   closed on request; the UI asks the operator to check the machine and
+ *   reconnect by hand.
+ *
+ * Commands are refused unless the port is open, so nothing is sent while
+ * the connection is being restored.
+ */
+
+import { normalizeControllerState } from './controller-state.js';
+
+const EXPLICIT_DISCONNECT_REASONS = ['io client disconnect', 'io server disconnect'];
+
+export class CncConnection {
+    /**
+     * @brief Creates the adapter.
+     * @param options.io - the Socket.IO client; cncjs serves it as the global `io`
+     * @param options.model - the machine model to keep up to date
+     */
+    constructor({ io, model }) {
+        this.io = io;
+        this.model = model;
+        this.socket = null;
+        // Port this client is subscribed to on the server.
+        this.attachedPort = '';
+        // Port to re-attach after Socket.IO reconnects; '' when nothing is pending.
+        this.pendingAttachPort = '';
+    }
+
+    /**
+     * @brief Opens the Socket.IO connection to the cncjs server.
+     * @param token - session token from signIn()
+     */
+    connect(token) {
+        this.disconnect();
+        const socket = this.io.connect('', { query: 'token=' + token });
+        this.socket = socket;
+        this.model.patch('server', { status: 'connecting', reason: '' });
+
+        // Ignore events from a socket that has since been replaced.
+        const on = (eventName, handler) => {
+            socket.on(eventName, (...args) => {
+                if (this.socket === socket) {
+                    handler(...args);
+                }
+            });
+        };
+
+        on('connect', () => this.onConnect(socket));
+        on('disconnect', (reason) => this.onDisconnect(reason));
+        on('connect_error', (err) => this.model.patch('server', { status: 'disconnected', reason: String(err?.message || err) }));
+        on('error', (err) => this.model.patch('server', { status: 'error', reason: String(err?.message || err) }));
+        on('startup', (data) => this.onStartup(data));
+        on('serialport:list', (ports) => this.model.set('ports', Array.isArray(ports) ? ports : []));
+        on('serialport:change', () => this.listPorts());
+        on('serialport:open', (options) => this.onSerialPortOpen(options));
+        on('serialport:close', (options) => this.onSerialPortClose(options));
+        on('serialport:error', (options) => this.onSerialPortError(options));
+        on('controller:state', (type, state) => this.model.set('machine', normalizeControllerState(type, state)));
+        on('controller:settings', (type, settings) => this.model.set('settings', { ...settings }));
+        on('workflow:state', (state) => this.model.patch('workflow', { state }));
+        on('sender:status', (status) => this.model.patch('sender', { ...status }));
+        on('gcode:load', (name, gcode) => this.model.set('gcode', { loaded: true, name, text: gcode }));
+        on('gcode:unload', () => this.model.set('gcode', { loaded: false, name: '', text: '' }));
+        on('serialport:read', (line) => this.model.addMessage('in', String(line).trimEnd()));
+        on('serialport:write', (data) => this.model.addMessage('out', String(data).trimEnd()));
+    }
+
+    /**
+     * @brief Closes the Socket.IO connection on purpose; nothing is re-attached.
+     */
+    disconnect() {
+        const { socket } = this;
+        this.socket = null;
+        this.attachedPort = '';
+        this.pendingAttachPort = '';
+        if (socket) {
+            socket.removeAllListeners?.();
+            socket.disconnect?.();
+        }
+    }
+
+    /**
+     * @brief Handles a (re)connected socket and re-attaches to the port that was open.
+     * @param socket - the socket that connected
+     */
+    onConnect(socket) {
+        this.model.patch('server', { status: 'connected', reason: '' });
+        const port = this.pendingAttachPort;
+        if (!port) {
+            return;
+        }
+        socket.emit('attach', port, (err) => {
+            // A newer disconnect or a close may have replaced this request.
+            if (this.socket !== socket || this.pendingAttachPort !== port) {
+                return;
+            }
+            this.pendingAttachPort = '';
+            if (err) {
+                // The port went away while this client was disconnected.
+                this.attachedPort = '';
+                this.model.resetMachine();
+                this.model.patch('connection', { status: 'closed', port, lost: true, error: '' });
+                return;
+            }
+            this.attachedPort = port;
+            this.model.patch('connection', { status: 'open', lost: false, error: '' });
+        });
+    }
+
+    /**
+     * @brief Handles a lost socket; schedules a re-attach unless the disconnect was explicit.
+     * @param reason - the reason Socket.IO gives for the disconnect
+     */
+    onDisconnect(reason) {
+        this.model.patch('server', { status: 'disconnected', reason: String(reason || '') });
+        const port = this.attachedPort || this.pendingAttachPort;
+        this.attachedPort = '';
+        if (port && !EXPLICIT_DISCONNECT_REASONS.includes(reason)) {
+            this.pendingAttachPort = port;
+            this.model.patch('connection', { status: 'restoring' });
+            return;
+        }
+        this.pendingAttachPort = '';
+        if (port) {
+            this.model.resetMachine();
+            this.model.patch('connection', { status: 'closed', lost: false, error: '' });
+        }
+    }
+
+    /**
+     * @brief Stores what the server reports on connect and asks for the port list.
+     * @param data - { loadedControllers, baudrates, ports } from the server
+     */
+    onStartup(data) {
+        const { loadedControllers, baudrates, ports } = { ...data };
+        this.model.patch('server', {
+            controllers: Array.isArray(loadedControllers) ? loadedControllers : [],
+            baudrates: Array.isArray(baudrates) ? baudrates : [],
+            configuredPorts: Array.isArray(ports) ? ports : []
+        });
+        this.listPorts();
+    }
+
+    /**
+     * @brief Records a port that opened for this client.
+     * @param options - { port, baudrate, controllerType } from the server
+     */
+    onSerialPortOpen(options) {
+        const { port, baudrate, controllerType } = { ...options };
+        this.attachedPort = port;
+        this.pendingAttachPort = '';
+        this.model.patch('connection', { status: 'open', port, baudrate, controllerType, lost: false, error: '' });
+    }
+
+    /**
+     * @brief Records a port that closed, on request or because it was lost.
+     * @param options - { port, lost } from the server
+     */
+    onSerialPortClose(options) {
+        const { port, lost } = { ...options };
+        this.attachedPort = '';
+        this.pendingAttachPort = '';
+        this.model.resetMachine();
+        this.model.patch('connection', { status: 'closed', port: port || this.model.get().connection.port, lost: !!lost, error: '' });
+    }
+
+    /**
+     * @brief Records a port that failed to open.
+     * @param options - { err, port } from the server
+     */
+    onSerialPortError(options) {
+        const { err, port } = { ...options };
+        this.model.patch('connection', { status: 'closed', port, error: String(err?.message || err || 'Error opening the serial port') });
+    }
+
+    /**
+     * @brief Asks the server for the list of serial ports; the answer arrives as `serialport:list`.
+     */
+    listPorts() {
+        this.socket?.emit('list');
+    }
+
+    /**
+     * @brief Opens a serial port, or joins it if another client already opened it.
+     * @param port - port path, e.g. '/dev/ttyUSB0'
+     * @param options.controllerType - 'Grbl', 'Marlin', 'Smoothie' or 'TinyG'
+     * @param options.baudrate - baud rate, e.g. 115200
+     * @param options.rtscts - whether to use hardware flow control
+     */
+    open(port, { controllerType, baudrate, rtscts = false }) {
+        if (!this.socket || !port) {
+            return;
+        }
+        this.model.patch('connection', { status: 'opening', port, controllerType, baudrate, lost: false, error: '' });
+        this.socket.emit('open', port, { controllerType, baudrate: Number(baudrate), rtscts }, (err) => {
+            if (err) {
+                this.model.patch('connection', { status: 'closed', error: String(err?.message || err) });
+            }
+        });
+    }
+
+    /**
+     * @brief Closes the open serial port for this client.
+     */
+    close() {
+        const port = this.attachedPort;
+        if (!this.socket || !port) {
+            return;
+        }
+        this.socket.emit('close', port, () => {});
+    }
+
+    /**
+     * @brief Returns whether commands can be sent, i.e. a port is open and not being restored.
+     * @return true when the port is open
+     */
+    isOpen() {
+        return !!(this.socket && this.attachedPort && this.model.get().connection.status === 'open');
+    }
+
+    /**
+     * @brief Sends a cncjs controller command, e.g. 'homing', 'gcode:start' or 'feedOverride'.
+     * @param cmd - command name as understood by the cncjs controller
+     * @param args - command arguments
+     * @return true when the command was sent, false when no port is open
+     */
+    command(cmd, ...args) {
+        if (!this.isOpen()) {
+            return false;
+        }
+        this.socket.emit('command', this.attachedPort, cmd, ...args);
+        return true;
+    }
+
+    /**
+     * @brief Sends G-code through the cncjs feeder, the same path the cncjs MDI and macros use.
+     * @param lines - one line or an array of lines
+     * @return true when sent, false when no port is open
+     */
+    gcode(lines) {
+        return this.command('gcode', lines);
+    }
+}
