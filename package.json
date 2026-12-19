@@ -10,6 +10,16 @@
   },
   "author": "Thor Schueler (https://github.com/thor-schueler)",
   "license": "MIT",
+  "type": "module",
+  "files": [
+    "src/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
   "keywords": [
     "cncjs",
     "cnc",
