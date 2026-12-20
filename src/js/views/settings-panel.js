@@ -5,6 +5,7 @@
 
 import { $, el } from '../dom.js';
 import { describePort } from './header.js';
+import { describeInstall } from '../pwa.js';
 
 const COLOR_MODE_CHOICES = [
     { value: 'cncjs', label: 'Follow cncjs', hint: 'Uses the color mode chosen in the full cncjs interface (Settings > General). If that is set to System, this device\'s light or dark setting decides.' },
@@ -17,15 +18,20 @@ const COLOR_MODE_CHOICES = [
  * @brief Connects the settings panel to the settings and the model.
  * @param options.model - the machine model
  * @param options.settings - the settings store
+ * @param options.installer - the installer from createInstaller()
  * @param options.version - the version of this UI, shown at the bottom
  * @param options.root - the document
  */
-export function mountSettingsPanel({ model, settings, version, root = document }) {
+export function mountSettingsPanel({ model, settings, installer, version, root = document }) {
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
     const connectionLabel = $('#settings-connection', root);
 
+    const installStatus = $('#install-status', root);
+    const installButton = $('#install-button', root);
+
     $('#app-version', root).textContent = version;
+    installButton.addEventListener('click', () => installer.prompt());
 
     /**
      * @brief Rebuilds the color mode buttons and the explanation of the current choice.
@@ -52,7 +58,18 @@ export function mountSettingsPanel({ model, settings, version, root = document }
         connectionLabel.textContent = label ? `${label} · ${conn.baudrate}` : 'Not connected';
     }
 
+    /**
+     * @brief Shows whether and how the app can be installed.
+     */
+    function renderInstall() {
+        const { text, canPrompt } = describeInstall(installer.get());
+        installStatus.textContent = text;
+        installButton.hidden = !canPrompt;
+    }
+
     settings.subscribe(renderColorMode);
+    installer.subscribe(renderInstall);
+    renderInstall();
     model.subscribe(['connection', 'server'], renderConnection);
     renderColorMode();
     renderConnection();

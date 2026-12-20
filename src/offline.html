@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>cncjs is offline</title>
+    <script>
+        // Same color mode as the app, if it was saved before.
+        try {
+            var saved = JSON.parse(localStorage.getItem('cncjs-shopfloor-tablet') || '{}');
+            if (saved.appliedColorMode === 'dark' || saved.appliedColorMode === 'light') {
+                document.documentElement.setAttribute('data-color-mode', saved.appliedColorMode);
+            }
+        } catch (e) {
+            // Unreadable settings: follow the device.
+        }
+    </script>
+    <style>
+        :root { color-scheme: light; --bg: #f6f7f8; --text: #222222; --muted: #5f6b76; }
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-color-mode="light"]) { color-scheme: dark; --bg: #181818; --text: #e4e4e4; --muted: #a8a8a8; }
+        }
+        [data-color-mode="dark"] { color-scheme: dark; --bg: #181818; --text: #e4e4e4; --muted: #a8a8a8; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            display: flex; align-items: center; justify-content: center; padding: 24px;
+            box-sizing: border-box; background: var(--bg); color: var(--text); text-align: center;
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+        img { display: block; width: 96px; height: 96px; margin: 0 auto 20px; }
+        h1 { margin: 0 0 8px; font-size: 24px; }
+        p { margin: 0 auto; max-width: 420px; color: var(--muted); line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <div>
+        <img src="images/icon-192.png" alt="">
+        <h1>cncjs is offline</h1>
+        <p>Make sure the machine and the cncjs server are switched on. This page goes back to the app by itself as soon as the server answers.</p>
+    </div>
+    <script>
+        (function () {
+            var RETRY_DELAY = 3000;
+            var PROBE_TIMEOUT = 5000;
+            var done = false;
+            // Normally this page is shown in place of the app at the app's own address;
+            // if it was opened directly, probe and return to the app folder instead.
+            var openedDirectly = /\/offline\.html$/.test(location.pathname);
+            var target = openedDirectly ? location.pathname.replace(/offline\.html$/, '') : location.pathname + location.search;
+
+            function schedule() {
+                if (!done) {
+                    setTimeout(probe, RETRY_DELAY);
+                }
+            }
+
+            // One probe at a time, each limited in time, like the cncjs offline page.
+            function probe() {
+                var controller = new AbortController();
+                var timer = setTimeout(function () { controller.abort(); }, PROBE_TIMEOUT);
+                fetch(target, { method: 'HEAD', cache: 'no-store', signal: controller.signal })
+                    .then(function (res) {
+                        clearTimeout(timer);
+                        // Same rule as sw.js: only 502-504 mean the server is still down.
+                        if (res.status >= 502 && res.status <= 504) {
+                            schedule();
+                            return;
+                        }
+                        done = true;
+                        if (openedDirectly) {
+                            location.replace(target);
+                        } else {
+                            location.reload();
+                        }
+                    }, function () {
+                        clearTimeout(timer);
+                        schedule();
+                    });
+            }
+
+            schedule();
+        })();
+    </script>
+</body>
+</html>

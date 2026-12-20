@@ -23,6 +23,14 @@ v3 has no build step. The browser loads the files in `src/` as they are, so cncj
 
 3. Restart cncjs and open `http://<host>:8000/tablet/`. After changing a file, reload the page.
 
+### Installing it as an app
+
+The page can be installed as an app (PWA) on phones, tablets and desktops, but browsers only allow that over HTTPS (or on `localhost`). On a plain `http://<host>:8000` address it still works in the browser, but cannot be installed. Put cncjs behind a reverse proxy with HTTPS, such as Caddy, and open the page through it, e.g. `https://cnc-pi/tablet/`. For testing on a tablet you can instead mark the address as secure in Chrome or Edge under `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+
+When installed, the app shows an offline page while the cncjs server is unreachable and returns to the app by itself when the server is back. It does not cache the app's files, so updates show up with a normal reload.
+
+### Tests
+
 Run the unit tests with Node.js 18 or later (no `npm install` needed, there are no dependencies):
 
 ```bash

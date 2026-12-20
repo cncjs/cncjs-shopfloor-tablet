@@ -16,6 +16,9 @@
             // Unreadable settings: keep the light default.
         }
     </script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/app.css">
     <script src="/socket.io/socket.io.js"></script>
@@ -142,6 +145,13 @@
                 <div class="setting-row">
                     <span class="grow"><span style="display: block">Connection</span><span id="settings-connection" class="label mono"></span></span>
                     <a class="btn ghost" href="#/connect">Manage</a>
+                </div>
+            </div>
+            <h2 class="section-title">App</h2>
+            <div class="card card-padded">
+                <div class="setting-row">
+                    <span class="grow"><span style="display: block">Install as app</span><span id="install-status" class="label"></span></span>
+                    <button id="install-button" type="button" class="btn" hidden>Install</button>
                 </div>
             </div>
             <p class="label">Version <span id="app-version"></span></p>

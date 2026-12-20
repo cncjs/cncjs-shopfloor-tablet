@@ -11,6 +11,7 @@ import { createRouter } from './router.js';
 import { mountHeader } from './views/header.js';
 import { mountConnectPanel } from './views/connect.js';
 import { mountSettingsPanel } from './views/settings-panel.js';
+import { registerServiceWorker, createInstaller } from './pwa.js';
 
 export const VERSION = '3.0.0-alpha.0';
 
@@ -40,6 +41,9 @@ function isAuthError(reason) {
  * @brief Starts the app.
  */
 async function boot() {
+    // Register first, so the offline page is ready even if this start fails.
+    registerServiceWorker(window);
+    const installer = createInstaller(window);
     const settings = createSettings();
     const model = createModel();
     const router = createRouter({ win: window });
@@ -69,7 +73,7 @@ async function boot() {
     const connection = new CncConnection({ io: window.io, model });
     mountHeader({ model, connection });
     mountConnectPanel({ model, connection, settings });
-    mountSettingsPanel({ model, settings, version: VERSION });
+    mountSettingsPanel({ model, settings, installer, version: VERSION });
 
     let previousStatus = model.get().connection.status;
     model.subscribe(['connection'], (conn) => {

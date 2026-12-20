@@ -6,6 +6,7 @@ import { loadSettings, createSettings, DEFAULT_SETTINGS, STORAGE_KEY } from '../
 import { baudrateOptions, controllerOptions, autoConnectPort } from '../src/js/views/connect.js';
 import { describeStatus, describePort } from '../src/js/views/header.js';
 import { configuredPortName, describePortEntry, shortPortLabel } from '../src/js/ports.js';
+import { describeInstall } from '../src/js/pwa.js';
 
 /**
  * @brief Creates an in-memory Storage stand-in.
@@ -126,4 +127,12 @@ test('configured port names come first, the path second', () => {
         { primary: '/dev/ttyACM0', secondary: 'Arduino (www.arduino.cc)', named: false }
     );
     assert.equal(shortPortLabel('/dev/ttyACM0', configured), 'ttyACM0');
+});
+
+test('Settings explains how the app can be installed', () => {
+    assert.equal(describeInstall({ installed: true, available: false, secure: true }).canPrompt, false);
+    assert.match(describeInstall({ installed: true, available: false, secure: true }).text, /Installed/);
+    assert.match(describeInstall({ installed: false, available: false, secure: false }).text, /HTTPS/);
+    assert.deepEqual(describeInstall({ installed: false, available: true, secure: true }).canPrompt, true);
+    assert.match(describeInstall({ installed: false, available: false, secure: true }).text, /browser menu/);
 });
