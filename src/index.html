@@ -117,14 +117,18 @@
             </div>
             <section id="dro" class="card dro" aria-label="Work position"></section>
             <div id="jog-lock" class="banner warn" role="status" hidden><span id="jog-lock-text" class="grow"></span></div>
-            <div class="row">
-                <button id="home-button" type="button" class="btn grow" title="Run the homing cycle">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>
-                    Home
-                </button>
-                <button id="zero-xy" type="button" class="btn grow" title="Set X and Y of the work position to 0 here">Zero XY</button>
-                <button id="zero-all" type="button" class="btn grow" title="Set every axis of the work position to 0 here">Zero all</button>
-                <button id="goto-xy0" type="button" class="btn grow" title="Move to X0 Y0 at rapid speed, at the current Z height">X0 Y0</button>
+            <div class="action-row">
+                <div class="action-group">
+                    <button id="home-button" type="button" class="btn grow" title="Run the homing cycle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>
+                        Home
+                    </button>
+                    <button id="goto-xy0" type="button" class="btn grow" title="Move to X0 Y0 at rapid speed, at the current Z height">X0 Y0</button>
+                </div>
+                <div class="action-group">
+                    <button id="zero-xy" type="button" class="btn grow" title="Set X and Y of the work position to 0 here">Zero XY</button>
+                    <button id="zero-all" type="button" class="btn grow" title="Set every axis of the work position to 0 here">Zero all</button>
+                </div>
             </div>
             <div class="row">
                 <span class="label" style="width: 52px">Step</span>
@@ -147,10 +151,7 @@
                 </div>
                 <div class="jog-z">
                     <button type="button" class="btn jog-btn" data-jog="Z+">Z+</button>
-                    <a class="btn jog-btn jog-probe" href="#/probe" title="Probe wizard">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 20h16"/></svg>
-                        Probe
-                    </a>
+                    <div class="jog-z-gap" aria-hidden="true"></div>
                     <button type="button" class="btn jog-btn" data-jog="Z-">Z−</button>
                 </div>
             </div>

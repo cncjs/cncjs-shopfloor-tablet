@@ -611,6 +611,23 @@ input[type="checkbox"] {
     color: var(--muted);
 }
 
+/* Two pairs: buttons that move the machine, then buttons that change offsets. */
+.action-row {
+    display: flex;
+    gap: 20px;
+}
+
+.action-group {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+}
+
+.action-group > .btn {
+    min-width: 0;
+    padding: 0 8px;
+}
+
 .jog-pad {
     display: flex;
     gap: 8px;
@@ -636,10 +653,13 @@ input[type="checkbox"] {
     font-size: 17px;
 }
 
-.jog-probe {
-    flex-direction: column;
-    gap: 2px;
-    font-size: 13px;
+/* Empty on purpose: a gap between Z+ and Z- makes it harder to hit the wrong one. */
+.jog-z-gap {
+    height: 64px;
+}
+
+[data-layout="tablet"] .jog-z-gap {
+    height: 60px;
 }
 
 [data-layout="tablet"] .jog-btn {
