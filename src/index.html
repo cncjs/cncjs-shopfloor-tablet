@@ -203,6 +203,10 @@
                     <span class="grow"><span style="display: block">Diagonal jog buttons</span><span class="label">Move X and Y at once. Watch both axes when you use them.</span></span>
                     <button id="jog-diagonals" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Diagonal jog buttons"></button>
                 </div>
+                <div class="setting-row">
+                    <span class="grow"><span style="display: block">Confirm zeroing and X0 Y0</span><span class="label">Ask before a Zero button changes the work offset, and before moving to X0 Y0.</span></span>
+                    <button id="confirm-zero" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Confirm zeroing and X0 Y0"></button>
+                </div>
             </div>
             <h2 class="section-title">Machine</h2>
             <div class="card card-padded">
@@ -256,6 +260,17 @@
             Probe
         </a>
     </nav>
+    <dialog id="confirm-dialog" class="sheet" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <form method="dialog" class="stack">
+            <h2 id="confirm-title" class="panel-heading" style="font-size: 20px"></h2>
+            <p id="confirm-message" style="margin: 0"></p>
+            <div class="row">
+                <button id="confirm-cancel" type="submit" value="cancel" class="btn large grow">Cancel</button>
+                <button id="confirm-ok" type="submit" value="ok" class="btn primary large grow"></button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog id="set-dialog" class="sheet" aria-labelledby="set-title">
         <form method="dialog" class="stack">
             <div class="row">

@@ -44,13 +44,68 @@ export function parseJog(spec, step) {
 }
 
 /**
+ * @brief Joins axis letters for a sentence: 'X', 'X and Y', 'X, Y and Z'.
+ * @param axes - axis letters
+ * @return the text
+ */
+function listAxes(axes) {
+    return axes.length < 2 ? axes.join('') : `${axes.slice(0, -1).join(', ')} and ${axes[axes.length - 1]}`;
+}
+
+/**
+ * @brief Lists positions for a message, e.g. 'X 12.500, Y 4.250 mm'.
+ * @param axes - axis letters
+ * @param positions - work positions in display units by axis letter
+ * @param units - 'mm' or 'in'
+ * @return the text
+ */
+function listPositions(axes, positions, units) {
+    return `${axes.map((axis) => `${axis} ${formatPosition(positions[axis], units)}`).join(', ')} ${units}`;
+}
+
+/**
+ * @brief Words the confirmation for a Zero button, with the values being replaced.
+ * @param options.axes - the axes to zero
+ * @param options.allAxes - every axis the machine has
+ * @param options.positions - current work positions in display units by axis letter
+ * @param options.units - 'mm' or 'in'
+ * @param options.offset - where the change goes: the work offset, e.g. 'G54', or 'G92' on Marlin
+ * @return { title, message, confirmLabel }
+ */
+export function zeroConfirmation({ axes, allAxes, positions, units, offset }) {
+    const all = axes.length > 1 && axes.length === allAxes.length;
+    const names = all ? 'all axes' : listAxes(axes);
+    return {
+        title: `Zero ${names}?`,
+        message: `Sets the work position of ${names} to 0 here (${offset}). Now: ${listPositions(axes, positions, units)}.`,
+        confirmLabel: all ? 'Zero all' : `Zero ${listAxes(axes)}`
+    };
+}
+
+/**
+ * @brief Words the confirmation for X0 Y0.
+ * @param options.positions - current work positions in display units by axis letter
+ * @param options.units - 'mm' or 'in'
+ * @param options.offset - the active work offset, e.g. 'G54'
+ * @return { title, message, confirmLabel }
+ */
+export function gotoConfirmation({ positions, units, offset }) {
+    return {
+        title: 'Move to X0 Y0?',
+        message: `Moves at rapid speed to X0 Y0 in ${offset}, at the current Z height (Z ${formatPosition(positions.Z, units)} ${units}). Now at ${listPositions(['X', 'Y'], positions, units)}.`,
+        confirmLabel: 'Move'
+    };
+}
+
+/**
  * @brief Connects the jog panel to the model, connection and settings.
  * @param options.model - the machine model
  * @param options.connection - the cncjs connection
  * @param options.settings - the settings store
+ * @param options.confirm - the confirmation sheet from createConfirm()
  * @param options.root - the document
  */
-export function mountJogPanel({ model, connection, settings, root = document }) {
+export function mountJogPanel({ model, connection, settings, confirm, root = document }) {
     const wcsSeg = $('#wcs-seg', root);
     const dro = $('#dro', root);
     const lockBanner = $('#jog-lock', root);
@@ -114,6 +169,43 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
     }
 
     /**
+     * @brief Returns the work positions of all axes in display units.
+     * @return values by axis letter
+     */
+    function workPositions() {
+        return Object.fromEntries(machineAxes(current().machine).map((axis) => [axis, workPosition(axis)]));
+    }
+
+    /**
+     * @brief Zeroes axes, after asking when the setting says so.
+     * @param axes - axis letters
+     */
+    async function zero(axes) {
+        const { type, wcs, units, machine } = current();
+        if (settings.get().confirmZero) {
+            const question = zeroConfirmation({
+                axes, allAxes: machineAxes(machine), positions: workPositions(), units, offset: type === 'Marlin' ? 'G92' : wcs
+            });
+            if (!(await confirm.ask(question))) {
+                return;
+            }
+        }
+        // Read the state again: the machine may have changed while the question was open.
+        send('canSet', setWorkPositionCommand(current().type, current().wcs, Object.fromEntries(axes.map((axis) => [axis, 0]))));
+    }
+
+    /**
+     * @brief Moves to X0 Y0, after asking when the setting says so.
+     */
+    async function gotoXY() {
+        const { units, wcs } = current();
+        if (settings.get().confirmZero && !(await confirm.ask(gotoConfirmation({ positions: workPositions(), units, offset: wcs })))) {
+            return;
+        }
+        send('canSet', gotoCommands({ X: 0, Y: 0 }));
+    }
+
+    /**
      * @brief Sends G-code if the action is still allowed (the state may have changed since the button was drawn).
      * @param allowed - which permission the action needs: 'canJog', 'canSet' or 'canHome'
      * @param lines - one line or several
@@ -162,7 +254,7 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
                 type: 'button',
                 class: 'btn',
                 title: `Set the ${axis} work position to 0 here`,
-                onclick: () => send('canSet', setWorkPositionCommand(current().type, current().wcs, { [axis]: 0 }))
+                onclick: () => zero([axis])
             }, 'Zero');
             droCells[axis] = { work, machinePos, valueButton, zeroButton };
             return el('div', { class: 'dro-row' }, el('span', { class: 'dro-axis' }, axis), valueButton, zeroButton);
@@ -275,12 +367,9 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
             connection.command('homing');
         }
     });
-    zeroXY.addEventListener('click', () => send('canSet', setWorkPositionCommand(current().type, current().wcs, { X: 0, Y: 0 })));
-    zeroAll.addEventListener('click', () => {
-        const values = Object.fromEntries(machineAxes(current().machine).map((axis) => [axis, 0]));
-        send('canSet', setWorkPositionCommand(current().type, current().wcs, values));
-    });
-    gotoXY0.addEventListener('click', () => send('canSet', gotoCommands({ X: 0, Y: 0 })));
+    zeroXY.addEventListener('click', () => zero(['X', 'Y']));
+    zeroAll.addEventListener('click', () => zero(machineAxes(current().machine)));
+    gotoXY0.addEventListener('click', gotoXY);
 
     // ---------- Set-position dialog ----------
 

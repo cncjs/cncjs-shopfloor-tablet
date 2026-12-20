@@ -28,7 +28,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     jogFeedXY: 1000,
     jogFeedZ: 300,
     // Diagonal jog buttons move two axes at once; off by default, as in v2.
-    jogDiagonals: false
+    jogDiagonals: false,
+    // Ask before Zero buttons change the work offset and before moving to X0 Y0.
+    confirmZero: true
 });
 
 /**

@@ -105,3 +105,27 @@ test('unitsCommand switches the controller with G20 or G21', () => {
     assert.equal(unitsCommand('in'), 'G20');
     assert.equal(unitsCommand('mm'), 'G21');
 });
+
+test('zero confirmations name the axes and the values being replaced', async () => {
+    const { zeroConfirmation } = await import('../src/js/views/jog-panel.js');
+    const positions = { X: 12.5, Y: -4.25, Z: 5 };
+    const allAxes = ['X', 'Y', 'Z'];
+    assert.deepEqual(zeroConfirmation({ axes: ['X', 'Y'], allAxes, positions, units: 'mm', offset: 'G54' }), {
+        title: 'Zero X and Y?',
+        message: 'Sets the work position of X and Y to 0 here (G54). Now: X 12.500, Y \u22124.250 mm.',
+        confirmLabel: 'Zero X and Y'
+    });
+    const all = zeroConfirmation({ axes: allAxes, allAxes, positions, units: 'mm', offset: 'G55' });
+    assert.equal(all.title, 'Zero all axes?');
+    assert.equal(all.confirmLabel, 'Zero all');
+    assert.match(all.message, /X 12\.500, Y −4\.250, Z 5\.000 mm/);
+    assert.equal(zeroConfirmation({ axes: ['Z'], allAxes, positions, units: 'in', offset: 'G92' }).message,
+        'Sets the work position of Z to 0 here (G92). Now: Z 5.0000 in.');
+});
+
+test('the X0 Y0 confirmation says where the move starts and at which Z', async () => {
+    const { gotoConfirmation } = await import('../src/js/views/jog-panel.js');
+    const question = gotoConfirmation({ positions: { X: 12.5, Y: 4.25, Z: 5 }, units: 'mm', offset: 'G54' });
+    assert.equal(question.title, 'Move to X0 Y0?');
+    assert.equal(question.message, 'Moves at rapid speed to X0 Y0 in G54, at the current Z height (Z 5.000 mm). Now at X 12.500, Y 4.250 mm.');
+});

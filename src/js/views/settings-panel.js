@@ -1,7 +1,7 @@
 /*
  * Settings panel: color mode, jogging (step sizes, feeds, diagonal
- * buttons), the connection (Disconnect, Close port, Connect automatically),
- * full screen and installing.
+ * buttons, confirmations), the connection (Disconnect, Close port,
+ * Connect automatically), full screen and installing.
  */
 
 import { $, el } from '../dom.js';
@@ -62,6 +62,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     const feedXYInput = $('#jog-feed-xy', root);
     const feedZInput = $('#jog-feed-z', root);
     const diagonalsToggle = $('#jog-diagonals', root);
+    const confirmZeroToggle = $('#confirm-zero', root);
 
     const installStatus = $('#install-status', root);
     const installButton = $('#install-button', root);
@@ -80,6 +81,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
     fullscreenToggle.addEventListener('click', () => fullscreen.setEnabled(!settings.get().fullscreen));
     diagonalsToggle.addEventListener('click', () => settings.update({ jogDiagonals: !settings.get().jogDiagonals }));
+    confirmZeroToggle.addEventListener('click', () => settings.update({ confirmZero: !settings.get().confirmZero }));
 
     // Step lists and feeds are saved when the field is left; unusable input puts the old value back.
     metricStepsInput.addEventListener('change', () => {
@@ -162,6 +164,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
             }
         }
         diagonalsToggle.setAttribute('aria-checked', s.jogDiagonals ? 'true' : 'false');
+        confirmZeroToggle.setAttribute('aria-checked', s.confirmZero ? 'true' : 'false');
     }
 
     /**
