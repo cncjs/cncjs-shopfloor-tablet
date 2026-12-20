@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CncConnection } from '../src/js/connection.js';
+import { CncConnection, describeOpenError } from '../src/js/connection.js';
 import { createModel } from '../src/js/model.js';
 
 /**
@@ -121,6 +121,27 @@ test('an open error is shown and the port stays closed', () => {
     callback(new Error('Port not found'));
     assert.equal(model.get().connection.status, 'closed');
     assert.equal(model.get().connection.error, 'Port not found');
+});
+
+test('an open error that arrives as an empty object still gives a readable message', () => {
+    const { connection, model, sockets } = setup();
+    connection.connect('t');
+    sockets[0].receive('connect');
+    connection.open('/dev/ttyUSB0', { controllerType: 'Grbl', baudrate: 115200 });
+    // Socket.IO 2 sends an Error as {}: the message is lost on the way.
+    sockets[0].lastEmit('open')[3]({});
+    assert.match(model.get().connection.error, /^Could not open \/dev\/ttyUSB0\./);
+    assert.doesNotMatch(model.get().connection.error, /object Object/);
+
+    sockets[0].receive('serialport:error', { err: {}, port: '/dev/ttyUSB0' });
+    assert.match(model.get().connection.error, /^Could not open \/dev\/ttyUSB0\./);
+});
+
+test('describeOpenError keeps real messages', () => {
+    assert.equal(describeOpenError('Port busy', '/dev/x'), 'Port busy');
+    assert.equal(describeOpenError({ message: 'Access denied' }, '/dev/x'), 'Access denied');
+    assert.equal(describeOpenError({ msg: 'Nope' }, '/dev/x'), 'Nope');
+    assert.match(describeOpenError(undefined, ''), /^Could not open the serial port\./);
 });
 
 test('commands go to the open port and are refused otherwise', () => {

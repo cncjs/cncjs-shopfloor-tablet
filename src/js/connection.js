@@ -22,6 +22,25 @@ import { normalizeControllerState } from './controller-state.js';
 
 const EXPLICIT_DISCONNECT_REASONS = ['io client disconnect', 'io server disconnect'];
 
+/**
+ * @brief Turns an error from the server into text for the operator.
+ *
+ * cncjs answers a failed open with an Error object, but Socket.IO 2 sends it
+ * as JSON, which drops the message and leaves an empty object. In that case
+ * a general explanation is shown instead.
+ *
+ * @param err - the error as received: a string, an object with message or msg, or an empty object
+ * @param port - the port that failed to open
+ * @return a readable message
+ */
+export function describeOpenError(err, port) {
+    const text = typeof err === 'string' ? err : (err?.message || err?.msg || '');
+    if (text && text !== '[object Object]') {
+        return text;
+    }
+    return `Could not open ${port || 'the serial port'}. Check that the controller is powered and connected, and that no other program is using the port.`;
+}
+
 export class CncConnection {
     /**
      * @brief Creates the adapter.
@@ -182,7 +201,7 @@ export class CncConnection {
      */
     onSerialPortError(options) {
         const { err, port } = { ...options };
-        this.model.patch('connection', { status: 'closed', port, error: String(err?.message || err || 'Error opening the serial port') });
+        this.model.patch('connection', { status: 'closed', port, error: describeOpenError(err, port) });
     }
 
     /**
@@ -206,7 +225,7 @@ export class CncConnection {
         this.model.patch('connection', { status: 'opening', port, controllerType, baudrate, lost: false, error: '' });
         this.socket.emit('open', port, { controllerType, baudrate: Number(baudrate), rtscts }, (err) => {
             if (err) {
-                this.model.patch('connection', { status: 'closed', error: String(err?.message || err) });
+                this.model.patch('connection', { status: 'closed', error: describeOpenError(err, port) });
             }
         });
     }
