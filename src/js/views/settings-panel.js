@@ -6,11 +6,11 @@
 import { $, el } from '../dom.js';
 import { describePort } from './header.js';
 
-const COLOR_MODE_LABELS = [
-    ['cncjs', 'Follow cncjs'],
-    ['light', 'Light'],
-    ['dark', 'Dark'],
-    ['system', 'Auto']
+const COLOR_MODE_CHOICES = [
+    { value: 'cncjs', label: 'Follow cncjs', hint: 'Uses the color mode chosen in the full cncjs interface (Settings > General). If that is set to System, this device\'s light or dark setting decides.' },
+    { value: 'light', label: 'Light', hint: 'Always light on this device, whatever cncjs uses.' },
+    { value: 'dark', label: 'Dark', hint: 'Always dark on this device, whatever cncjs uses.' },
+    { value: 'system', label: 'Auto', hint: 'Follows this device\'s light or dark setting, whatever cncjs uses.' }
 ];
 
 /**
@@ -22,22 +22,25 @@ const COLOR_MODE_LABELS = [
  */
 export function mountSettingsPanel({ model, settings, version, root = document }) {
     const colorSeg = $('#color-mode-seg', root);
+    const colorHint = $('#color-mode-hint', root);
     const connectionLabel = $('#settings-connection', root);
 
     $('#app-version', root).textContent = version;
 
     /**
-     * @brief Rebuilds the color mode buttons.
+     * @brief Rebuilds the color mode buttons and the explanation of the current choice.
      */
     function renderColorMode() {
         const current = settings.get().colorMode;
-        colorSeg.replaceChildren(...COLOR_MODE_LABELS.map(([value, label]) =>
+        colorSeg.replaceChildren(...COLOR_MODE_CHOICES.map(({ value, label, hint }) =>
             el('button', {
                 type: 'button',
+                title: hint,
                 'aria-pressed': value === current ? 'true' : 'false',
                 onclick: () => settings.update({ colorMode: value })
             }, label)
         ));
+        colorHint.textContent = (COLOR_MODE_CHOICES.find((c) => c.value === current) || COLOR_MODE_CHOICES[0]).hint;
     }
 
     /**
