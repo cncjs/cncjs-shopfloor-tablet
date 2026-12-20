@@ -6,6 +6,7 @@ import { createModel } from './model.js';
 import { CncConnection } from './connection.js';
 import { signIn, loginUrl } from './session.js';
 import { createSettings } from './settings.js';
+import { applyPositionColors } from './position-colors.js';
 import { createColorMode } from './color-mode.js';
 import { createRouter } from './router.js';
 import { mountHeader } from './views/header.js';
@@ -54,6 +55,7 @@ async function boot() {
     // Until signed in, the cncjs color mode is unknown; the device preference stands in.
     const colorMode = createColorMode({ settings, win: window });
     colorMode.apply();
+    applyPositionColors(settings);
 
     if (typeof window.io !== 'function') {
         showFatal('The cncjs server did not provide Socket.IO. Open this page from the cncjs server, e.g. http://cnc-pi:8000/tablet/.');

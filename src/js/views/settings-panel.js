@@ -1,5 +1,5 @@
 /*
- * Settings panel: color mode, jogging (step sizes, feeds, diagonal
+ * Settings panel: color mode, position colors, jogging (step sizes, feeds, diagonal
  * buttons, confirmations), the connection (Disconnect, Close port,
  * Connect automatically), full screen and installing.
  */
@@ -8,6 +8,7 @@ import { $, el } from '../dom.js';
 import { describePort } from './header.js';
 import { describeInstall } from '../pwa.js';
 import { parseSteps } from '../jog.js';
+import { POSITION_COLOR_PRESETS, MIN_CONTRAST, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
 
 /**
  * @brief Picks the step from a new list that is closest to the one selected before.
@@ -49,6 +50,8 @@ const COLOR_MODE_CHOICES = [
 export function mountSettingsPanel({ model, connection, settings, installer, fullscreen, version, root = document }) {
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
+    const positionColorsHint = $('#position-colors-hint', root);
+    const colorChoices = { work: $('#work-color', root), machine: $('#machine-color', root) };
     const connectionLabel = $('#settings-connection', root);
     const connectionActions = $('#settings-connection-actions', root);
     const disconnectButton = $('#settings-disconnect', root);
@@ -130,6 +133,82 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     }
 
     /**
+     * @brief Builds the color choice for the work or the machine position, for the color mode showing now.
+     * @param kind - 'work' or 'machine'
+     */
+    function renderPositionColor(kind) {
+        const s = settings.get();
+        const key = kind === 'work' ? 'workPositionColor' : 'machinePositionColor';
+        const mode = s.appliedColorMode === 'dark' ? 'dark' : 'light';
+        const colors = normalizeModeColors(s[key]);
+        const selected = colors[mode];
+        const presets = POSITION_COLOR_PRESETS[kind][mode];
+        const choose = (color) => settings.update({ [key]: { ...colors, [mode]: color } });
+        const name = kind === 'work' ? 'Work position' : 'Machine position';
+
+        const sample = kind === 'work'
+            ? el('span', { class: 'mono color-sample-work', 'aria-hidden': 'true' }, '12.500')
+            : el('span', { class: 'mono color-sample-machine', 'aria-hidden': 'true' }, 'MPos \u2212137.500');
+        const custom = el('input', {
+            type: 'color',
+            value: selected || (mode === 'dark' ? '#e4e4e4' : '#222222'),
+            'aria-label': `Other color for the ${name.toLowerCase()}`,
+            title: 'Pick another color'
+        });
+        custom.addEventListener('change', () => {
+            const color = normalizeHexColor(custom.value);
+            if (color) {
+                choose(color);
+            }
+        });
+        const isCustom = selected !== null && !presets.includes(selected);
+        const swatches = el('div', { class: 'swatches' },
+            el('button', {
+                type: 'button',
+                class: 'swatch swatch-default',
+                'aria-pressed': selected === null ? 'true' : 'false',
+                title: 'The normal text color',
+                onclick: () => choose(null)
+            }, 'Default'),
+            ...presets.map((color) => el('button', {
+                type: 'button',
+                class: 'swatch',
+                style: `background: ${color}`,
+                'aria-pressed': color === selected ? 'true' : 'false',
+                'aria-label': color,
+                title: color,
+                onclick: () => choose(color)
+            })),
+            el('label', { class: `swatch swatch-custom${isCustom ? ' selected' : ''}`, style: isCustom ? `background: ${selected}` : '' },
+                isCustom ? '' : '+', custom)
+        );
+
+        // A color picked by hand may be hard to read; the presets are not.
+        const children = [el('div', { class: 'color-choice-head' }, el('span', {}, name), sample), swatches];
+        const surface = normalizeHexColor(getComputedStyle(root.documentElement).getPropertyValue('--surface').trim());
+        if (selected && surface) {
+            const ratio = contrastRatio(selected, surface);
+            if (ratio < MIN_CONTRAST[kind]) {
+                children.push(el('p', { class: 'label', role: 'status', style: 'margin: 0; color: var(--warn)' },
+                    `Hard to read on this background (contrast ${Math.floor(ratio * 10) / 10}:1, ${MIN_CONTRAST[kind]}:1 or more is better).`));
+            }
+        }
+        colorChoices[kind].replaceChildren(...children);
+    }
+
+    /**
+     * @brief Shows the position color choices and which color mode they are for.
+     */
+    function renderPositionColors() {
+        const dark = settings.get().appliedColorMode === 'dark';
+        positionColorsHint.textContent = dark
+            ? 'For dark mode, which is showing now. Light mode keeps its own colors.'
+            : 'For light mode, which is showing now. Dark mode keeps its own colors.';
+        renderPositionColor('work');
+        renderPositionColor('machine');
+    }
+
+    /**
      * @brief Shows the current connection and, while open, Disconnect and Close port.
      */
     function renderConnection() {
@@ -188,6 +267,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     }
 
     settings.subscribe(renderColorMode);
+    settings.subscribe(renderPositionColors);
     settings.subscribe(renderAutoConnect);
     settings.subscribe(renderFullscreen);
     settings.subscribe(renderJogging);
@@ -195,6 +275,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     renderInstall();
     model.subscribe(['connection', 'server'], renderConnection);
     renderColorMode();
+    renderPositionColors();
     renderAutoConnect();
     renderFullscreen();
     renderJogging();

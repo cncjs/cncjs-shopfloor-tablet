@@ -600,7 +600,19 @@ input[type="checkbox"] {
     cursor: default;
 }
 
+/* Position colors from Settings, per color mode (see position-colors.js). */
+[data-color-mode="dark"] {
+    --work-color: var(--work-color-dark, var(--text));
+    --machine-color: var(--machine-color-dark, var(--muted));
+}
+
+[data-color-mode="light"] {
+    --work-color: var(--work-color-light, var(--text));
+    --machine-color: var(--machine-color-light, var(--muted));
+}
+
 .dro-work {
+    color: var(--work-color);
     font-size: 28px;
     font-weight: 600;
     line-height: 1.1;
@@ -608,7 +620,7 @@ input[type="checkbox"] {
 
 .dro-machine {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--machine-color);
 }
 
 /* Two pairs: buttons that move the machine, then buttons that change offsets. */
@@ -728,4 +740,82 @@ dialog.sheet::backdrop {
     background: var(--surface-2);
     font-family: inherit;
     font-size: 15px;
+}
+
+/* ---------- Position color choice (Settings) ---------- */
+
+.color-choice {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.color-choice-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.color-sample-work {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--work-color);
+}
+
+.color-sample-machine {
+    font-size: 12px;
+    color: var(--machine-color);
+}
+
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.swatch {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.swatch[aria-pressed="true"],
+.swatch-custom.selected {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.swatch-default {
+    width: auto;
+    padding: 0 12px;
+    border-radius: 18px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* The native color picker, shown as a swatch with a plus. */
+.swatch-custom {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: conic-gradient(#e59090, #d6b171, #b1bc78, #75bbc4, #87b2dc, #b79bd5, #e59090);
+    color: #000;
+    font-weight: 700;
+}
+
+.swatch-custom input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
 }

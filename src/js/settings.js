@@ -29,6 +29,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     jogFeedZ: 300,
     // Diagonal jog buttons move two axes at once; off by default, as in v2.
     jogDiagonals: false,
+    // Colors of the work and machine positions per color mode; null is the normal text color.
+    workPositionColor: { dark: null, light: null },
+    machinePositionColor: { dark: null, light: null },
     // Ask before Zero buttons change the work offset and before moving to X0 Y0.
     confirmZero: true
 });
