@@ -860,6 +860,92 @@ dialog.sheet::backdrop {
     font-size: 15px;
 }
 
+/*
+ * A phone on its side is too short for the keypad under everything else.
+ * The sheet takes the right half, so the position readout on the left stays
+ * in view (and replaces the "Current" line and the title): axis and close on
+ * top, the calculator display, then the keypad with Set here / Go to as a
+ * column beside it. The note is left out.
+ */
+@media (orientation: landscape) {
+    [data-layout="phone"] #set-dialog {
+        width: max(50vw, 340px);
+        height: 100dvh;
+        margin: 0 0 0 auto;
+        padding: 10px 12px;
+        border-radius: 16px 0 0 16px;
+    }
+
+    [data-layout="phone"] #set-dialog::backdrop {
+        background: rgba(0, 0, 0, .15);
+    }
+
+    [data-layout="phone"] .set-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 88px;
+        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-areas:
+            "axis    close"
+            "display display"
+            "keypad  actions";
+        gap: 6px;
+        height: 100%;
+    }
+
+    [data-layout="phone"] #set-axis-seg { grid-area: axis; }
+
+    [data-layout="phone"] .set-head {
+        grid-area: close;
+        justify-content: flex-end;
+    }
+
+    [data-layout="phone"] #set-title,
+    [data-layout="phone"] #set-current,
+    [data-layout="phone"] .set-note {
+        display: none;
+    }
+
+    [data-layout="phone"] .calc-display {
+        grid-area: display;
+        min-height: 0;
+        padding: 6px 12px;
+    }
+
+    [data-layout="phone"] .calc-entry {
+        font-size: 24px;
+    }
+
+    [data-layout="phone"] .keypad {
+        grid-area: keypad;
+        grid-auto-rows: minmax(0, 1fr);
+        gap: 6px;
+    }
+
+    [data-layout="phone"] .key {
+        min-height: 0;
+        font-size: 18px;
+    }
+
+    [data-layout="phone"] .key.fn {
+        font-size: 13px;
+    }
+
+    [data-layout="phone"] .set-actions {
+        grid-area: actions;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    [data-layout="phone"] .set-actions > .btn {
+        flex: 1;
+        min-height: 0;
+        padding: 0 6px;
+        white-space: normal;
+        line-height: 1.2;
+    }
+}
+
 /* ---------- Position color choice (Settings) ---------- */
 
 .color-choice {

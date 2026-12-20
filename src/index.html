@@ -278,8 +278,8 @@
     </dialog>
 
     <dialog id="set-dialog" class="sheet" aria-labelledby="set-title">
-        <form method="dialog" class="stack">
-            <div class="row">
+        <form method="dialog" class="stack set-form">
+            <div class="row set-head">
                 <h2 id="set-title" class="panel-heading grow" style="font-size: 20px">Set or go to</h2>
                 <button type="submit" class="icon-btn" aria-label="Close" title="Close">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -298,11 +298,11 @@
                 <button type="button" class="key" data-key="sign" aria-label="Change sign">±</button><button type="button" class="key" data-key="0">0</button><button type="button" class="key" data-key=".">.</button><button type="button" class="key fn" data-key="+" aria-label="Add">+</button>
                 <button type="button" class="key fn" data-key="clear">Clear</button><button type="button" class="key fn" data-key="back" aria-label="Backspace">⌫</button><button type="button" class="key fn" data-key="swap">Swap</button><button type="button" class="key fn" data-key="enter" style="color: var(--accent)">Enter</button>
             </div>
-            <div class="row">
+            <div class="row set-actions">
                 <button id="set-here" type="button" class="btn primary large grow">Set here</button>
                 <button id="go-to" type="button" class="btn large grow">Go to</button>
             </div>
-            <p class="label" style="margin: 0">RPN, as in the v2 tablet: 25.4 Enter 2 ÷ gives 12.7. Set here changes the work offset only; Go to moves the machine.</p>
+            <p class="label set-note" style="margin: 0">RPN, as in the v2 tablet: 25.4 Enter 2 ÷ gives 12.7. Set here changes the work offset only; Go to moves the machine.</p>
         </form>
     </dialog>
 </body>
