@@ -272,3 +272,22 @@ test('reconnecting after a loss clears the lost mark once the port is open', () 
     assert.equal(model.get().connection.lost, false);
     assert.equal(model.get().connection.status, 'open');
 });
+
+test('leave disconnects only this device: no close, a fresh socket, no re-attach', () => {
+    const { connection, model, sockets } = setupOpen();
+    const first = sockets[0];
+
+    connection.leave();
+
+    assert.equal(first.disconnected, true, 'the old socket is dropped, so the server removes this client');
+    assert.equal(first.lastEmit('close'), undefined, 'the port is not closed for others');
+    assert.equal(model.get().connection.status, 'closed');
+    assert.equal(model.get().connection.lost, false);
+    assert.equal(connection.isOpen(), false);
+
+    const second = sockets[1];
+    assert.equal(second.options.query, 'token=tok', 'reconnects with the same token');
+    second.receive('connect');
+    assert.equal(second.lastEmit('attach'), undefined, 'does not re-attach to the port');
+    assert.equal(model.get().server.status, 'connected');
+});

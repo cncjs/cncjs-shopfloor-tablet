@@ -28,7 +28,9 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
     const connectionLabel = $('#settings-connection', root);
+    const connectionActions = $('#settings-connection-actions', root);
     const disconnectButton = $('#settings-disconnect', root);
+    const closePortButton = $('#settings-close-port', root);
     const disconnectNote = $('#settings-disconnect-note', root);
     const autoToggle = $('#settings-auto-connect', root);
 
@@ -37,9 +39,13 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
 
     $('#app-version', root).textContent = version;
     installButton.addEventListener('click', () => installer.prompt());
+    // Both lead back to the connection page, which shows the first tab again after connecting.
     disconnectButton.addEventListener('click', () => {
+        connection.leave();
+        window.location.hash = '#/connect';
+    });
+    closePortButton.addEventListener('click', () => {
         connection.close();
-        // Back to the connection page, which shows the first tab again after reconnecting.
         window.location.hash = '#/connect';
     });
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
@@ -61,13 +67,13 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
     }
 
     /**
-     * @brief Shows the current connection and whether it can be closed.
+     * @brief Shows the current connection and, while open, Disconnect and Close port.
      */
     function renderConnection() {
         const { connection: conn, server } = model.get();
         const label = describePort(conn, server.configuredPorts);
         connectionLabel.textContent = label ? `${label} · ${conn.baudrate}` : 'Not connected';
-        disconnectButton.hidden = conn.status !== 'open';
+        connectionActions.hidden = conn.status !== 'open';
         disconnectNote.hidden = conn.status !== 'open';
     }
 

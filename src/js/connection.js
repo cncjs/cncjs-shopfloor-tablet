@@ -63,6 +63,7 @@ export class CncConnection {
      */
     connect(token) {
         this.disconnect();
+        this.token = token;
         const socket = this.io.connect('', { query: 'token=' + token });
         this.socket = socket;
         this.model.patch('server', { status: 'connecting', reason: '' });
@@ -242,7 +243,30 @@ export class CncConnection {
     }
 
     /**
-     * @brief Closes the open serial port for this client.
+     * @brief Disconnects this device from the machine; the port stays open for other clients.
+     *
+     * cncjs has no event for leaving a port while keeping the Socket.IO
+     * connection: it removes a client from a port only when its socket
+     * disconnects. So this drops the socket and connects a new one without
+     * re-attaching. The full cncjs UI, pendants and other devices keep working.
+     */
+    leave() {
+        if (!this.socket) {
+            return;
+        }
+        const { token } = this;
+        this.disconnect();
+        this.model.resetMachine();
+        this.model.patch('connection', { status: 'closed', lost: false, error: '' });
+        this.connect(token);
+    }
+
+    /**
+     * @brief Closes the serial port on the server, for every client using it.
+     *
+     * This is what cncjs's own Close does: the server closes the port and
+     * removes the controller, so the full cncjs UI, pendants and other devices
+     * lose the machine too. Use leave() to disconnect only this device.
      */
     close() {
         const port = this.attachedPort;
