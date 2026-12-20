@@ -74,9 +74,12 @@
                 <h1 id="connect-title" class="panel-heading">Connect to controller</h1>
                 <p id="connect-subtitle" class="muted" style="margin: 4px 0 0">Pick the port your machine is on.</p>
             </div>
-            <div id="lost-banner" class="banner danger" role="alert" hidden>
-                <span class="grow"><strong>Connection to the machine was lost</strong>Check the machine before you reconnect.</span>
-                <button id="reconnect-button" type="button" class="btn primary">Reconnect</button>
+            <div id="lost-banner" class="banner danger stack" role="alert" hidden>
+                <span><strong id="lost-title">Connection to the machine was lost</strong>Check the machine before you reconnect. Disconnect to choose another port.</span>
+                <div class="row">
+                    <button id="reconnect-button" type="button" class="btn primary grow">Reconnect</button>
+                    <button id="lost-disconnect-button" type="button" class="btn grow">Disconnect</button>
+                </div>
             </div>
             <div id="connected-card" class="card card-padded stack" hidden>
                 <div class="row">
@@ -105,7 +108,7 @@
                     <select id="baud-select" class="field mono" style="width: 150px"></select>
                 </div>
             </div>
-            <div class="row card card-padded">
+            <div id="auto-connect-row" class="row card card-padded">
                 <span class="grow"><strong style="display: block">Connect automatically</strong><span class="label">Open this port when the page loads</span></span>
                 <button id="auto-connect" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Connect automatically"></button>
             </div>

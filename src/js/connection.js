@@ -222,12 +222,23 @@ export class CncConnection {
         if (!this.socket || !port) {
             return;
         }
-        this.model.patch('connection', { status: 'opening', port, controllerType, baudrate, lost: false, error: '' });
+        // A lost connection stays marked as lost until the port is open again.
+        this.model.patch('connection', { status: 'opening', port, controllerType, baudrate, error: '' });
         this.socket.emit('open', port, { controllerType, baudrate: Number(baudrate), rtscts }, (err) => {
             if (err) {
                 this.model.patch('connection', { status: 'closed', error: describeOpenError(err, port) });
             }
         });
+    }
+
+    /**
+     * @brief Gives up on a lost connection, so a different port can be chosen.
+     */
+    dismissLost() {
+        const { status } = this.model.get().connection;
+        if (status === 'closed') {
+            this.model.patch('connection', { lost: false, error: '' });
+        }
     }
 
     /**

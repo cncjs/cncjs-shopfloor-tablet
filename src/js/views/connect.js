@@ -6,7 +6,9 @@
  *   setting allows it and the port is listed. A port another client already
  *   opened is joined, not reopened.
  * - After a lost port (power, cable) nothing reconnects by itself, matching
- *   cncjs: the operator checks the machine and presses Reconnect.
+ *   cncjs: the operator checks the machine, then reconnects to the same port
+ *   or disconnects to choose another one. The port list is hidden meanwhile,
+ *   so the connection is not changed by accident.
  */
 
 import { $, el } from '../dom.js';
@@ -66,6 +68,9 @@ export function mountConnectPanel({ model, connection, settings, root = document
     const refreshButton = $('#refresh-ports', root);
     const lostBanner = $('#lost-banner', root);
     const reconnectButton = $('#reconnect-button', root);
+    const lostDisconnectButton = $('#lost-disconnect-button', root);
+    const lostTitle = $('#lost-title', root);
+    const autoRow = $('#auto-connect-row', root);
     const errorText = $('#connect-error', root);
     const noPorts = $('#no-ports', root);
     const title = $('#connect-title', root);
@@ -89,6 +94,16 @@ export function mountConnectPanel({ model, connection, settings, root = document
         }
         settings.update({ port: selectedPort });
         connection.open(selectedPort, { controllerType, baudrate });
+    }
+
+    /**
+     * @brief Opens the port that was lost again, with the controller and baud rate it had.
+     */
+    function reconnectLost() {
+        const { port, controllerType, baudrate } = model.get().connection;
+        if (port) {
+            connection.open(port, { controllerType, baudrate });
+        }
     }
 
     /**
@@ -152,24 +167,35 @@ export function mountConnectPanel({ model, connection, settings, root = document
      */
     function renderButton() {
         const conn = model.get().connection;
+        const { configuredPorts } = model.get().server;
         const opening = conn.status === 'opening';
         const connected = conn.status === 'open' || conn.status === 'restoring';
+        const lost = conn.lost && !connected;
 
         title.textContent = connected ? 'Connection' : 'Connect to controller';
-        subtitle.hidden = connected;
-        form.hidden = connected;
-        connectButton.hidden = connected;
+        subtitle.hidden = connected || lost;
+        form.hidden = connected || lost;
+        autoRow.hidden = lost;
+        connectButton.hidden = connected || lost;
         connectedCard.hidden = !connected;
         if (connected) {
-            const name = configuredPortName(conn.port, model.get().server.configuredPorts);
+            const name = configuredPortName(conn.port, configuredPorts);
             connectedName.textContent = name || conn.port;
             connectedDetails.textContent = [name ? conn.port : '', conn.controllerType, conn.baudrate].filter(Boolean).join(' · ');
         }
         disconnectButton.disabled = conn.status !== 'open';
 
+        lostBanner.hidden = !lost;
+        if (lost) {
+            const name = configuredPortName(conn.port, configuredPorts) || conn.port;
+            lostTitle.textContent = `Connection to ${name} was lost`;
+            reconnectButton.disabled = opening;
+            reconnectButton.textContent = opening ? 'Reconnecting…' : 'Reconnect';
+            lostDisconnectButton.disabled = opening;
+        }
+
         connectButton.disabled = opening || !selectedPort || model.get().server.status !== 'connected';
         connectButton.textContent = opening ? 'Connecting…' : 'Connect';
-        lostBanner.hidden = !conn.lost || connected;
         errorText.hidden = !conn.error;
         errorText.textContent = conn.error;
     }
@@ -191,7 +217,8 @@ export function mountConnectPanel({ model, connection, settings, root = document
 
     connectButton.addEventListener('click', connectSelected);
     disconnectButton.addEventListener('click', () => connection.close());
-    reconnectButton.addEventListener('click', connectSelected);
+    reconnectButton.addEventListener('click', reconnectLost);
+    lostDisconnectButton.addEventListener('click', () => connection.dismissLost());
     refreshButton.addEventListener('click', () => connection.listPorts());
     baudSelect.addEventListener('change', () => settings.update({ baudrate: Number(baudSelect.value) }));
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));

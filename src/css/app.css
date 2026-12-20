@@ -343,6 +343,11 @@ label.list-item > span.keep {
     border-color: var(--warn);
 }
 
+.banner.stack {
+    flex-direction: column;
+    align-items: stretch;
+}
+
 .banner.danger {
     background: var(--danger-soft);
     border-color: var(--danger);

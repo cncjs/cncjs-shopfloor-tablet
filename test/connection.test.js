@@ -246,3 +246,29 @@ test('events from a replaced socket are ignored', () => {
     sockets[0].receive('workflow:state', 'running');
     assert.equal(model.get().workflow.state, 'idle');
 });
+
+test('a lost connection stays lost while reconnecting and can be dismissed', () => {
+    const { connection, model, socket } = setupOpen();
+    socket.receive('serialport:close', { port: '/dev/ttyUSB0', inuse: false, lost: true });
+
+    connection.open('/dev/ttyUSB0', { controllerType: 'Grbl', baudrate: 115200 });
+    assert.equal(model.get().connection.status, 'opening');
+    assert.equal(model.get().connection.lost, true, 'still lost until the port is open');
+
+    socket.lastEmit('open')[3]({});
+    assert.equal(model.get().connection.status, 'closed');
+    assert.equal(model.get().connection.lost, true);
+
+    connection.dismissLost();
+    assert.equal(model.get().connection.lost, false);
+    assert.equal(model.get().connection.error, '');
+});
+
+test('reconnecting after a loss clears the lost mark once the port is open', () => {
+    const { connection, model, socket } = setupOpen();
+    socket.receive('serialport:close', { port: '/dev/ttyUSB0', lost: true });
+    connection.open('/dev/ttyUSB0', { controllerType: 'Grbl', baudrate: 115200 });
+    socket.receive('serialport:open', { port: '/dev/ttyUSB0', baudrate: 115200, controllerType: 'Grbl' });
+    assert.equal(model.get().connection.lost, false);
+    assert.equal(model.get().connection.status, 'open');
+});
