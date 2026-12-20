@@ -86,34 +86,33 @@ export function gcodeNumber(value) {
  * @param state.workflow - 'idle', 'running' or 'paused'
  * @param state.activeState - the machine state, e.g. 'Idle', 'Run', 'Alarm'
  * @param state.connected - whether the port is open
- * @return { canJog, canSet, canHome, reason }; reason is '' when everything is allowed
+ * The header explains the locks that need explaining (see describeNotice in
+ * views/header.js); short ones such as a Go to move only grey out the buttons.
+ *
+ * @return { canJog, canSet, canHome }
  */
 export function jogAvailability({ workflow, activeState, connected }) {
     if (!connected) {
-        return { canJog: false, canSet: false, canHome: false, reason: 'Not connected.' };
+        return { canJog: false, canSet: false, canHome: false };
     }
-    if (workflow === 'running') {
-        return { canJog: false, canSet: false, canHome: false, reason: 'Locked while the job runs.' };
-    }
-    if (workflow === 'paused') {
-        return { canJog: false, canSet: false, canHome: false, reason: 'Locked while the job is paused, so nothing runs in the middle of the program when it resumes.' };
+    if (workflow === 'running' || workflow === 'paused') {
+        return { canJog: false, canSet: false, canHome: false };
     }
     switch (activeState) {
     case ACTIVE_STATE.ALARM:
-        return { canJog: false, canSet: false, canHome: true, reason: 'The machine is in alarm. Home it, or unlock it if you are sure of its position.' };
+        return { canJog: false, canSet: false, canHome: true };
     case ACTIVE_STATE.HOME:
-        return { canJog: false, canSet: false, canHome: false, reason: 'Homing…' };
     case ACTIVE_STATE.RUN:
     case ACTIVE_STATE.HOLD:
     case ACTIVE_STATE.DOOR:
     case ACTIVE_STATE.CHECK:
     case ACTIVE_STATE.SLEEP:
-        return { canJog: false, canSet: false, canHome: false, reason: `Waiting for the machine (${activeState}).` };
+        return { canJog: false, canSet: false, canHome: false };
     case ACTIVE_STATE.JOG:
-        return { canJog: true, canSet: false, canHome: false, reason: '' };
+        return { canJog: true, canSet: false, canHome: false };
     default:
         // Idle, or a controller that reports no state (Marlin).
-        return { canJog: true, canSet: true, canHome: true, reason: '' };
+        return { canJog: true, canSet: true, canHome: true };
     }
 }
 

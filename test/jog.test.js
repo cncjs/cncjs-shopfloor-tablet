@@ -30,11 +30,10 @@ test('G-code numbers have no exponent or trailing zeros', () => {
 
 test('jogging is allowed only when idle or already jogging, and never during a job', () => {
     const idle = jogAvailability({ workflow: 'idle', activeState: 'Idle', connected: true });
-    assert.deepEqual(idle, { canJog: true, canSet: true, canHome: true, reason: '' });
+    assert.deepEqual(idle, { canJog: true, canSet: true, canHome: true });
 
     const running = jogAvailability({ workflow: 'running', activeState: 'Run', connected: true });
     assert.equal(running.canJog, false);
-    assert.match(running.reason, /job runs/);
 
     const paused = jogAvailability({ workflow: 'paused', activeState: 'Idle', connected: true });
     assert.equal(paused.canJog, false, 'paused jobs lock even when the machine is idle');

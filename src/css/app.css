@@ -124,6 +124,21 @@ select {
     text-overflow: ellipsis;
 }
 
+/* A notice in place of the port label: up to two lines, colored like the pill. */
+.app-header .port-label.notice {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.port-label.notice.warn { color: var(--warn); }
+.port-label.notice.danger { color: var(--danger); }
+.port-label.notice.muted { color: var(--text); }
+
 .header-tabs {
     display: none;
 }
@@ -131,6 +146,15 @@ select {
 .header-actions {
     display: flex;
     gap: 8px;
+}
+
+/* On a phone, Reset shrinks to its icon while Unlock or Resume is shown, to leave room for the notice. */
+[data-layout="phone"] .header-actions:has(> .btn.primary:not([hidden])) #header-reset {
+    padding: 0 12px;
+}
+
+[data-layout="phone"] .header-actions:has(> .btn.primary:not([hidden])) #header-reset .btn-text {
+    display: none;
 }
 
 [data-layout="tablet"] .app-header {
@@ -747,10 +771,9 @@ input[type="checkbox"] {
     [data-layout="phone"] .jog-panel {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
         grid-template-areas:
             "offset steps"
-            "lock   pad"
             "dro    pad"
             "dro    actions";
         column-gap: 16px;
@@ -759,7 +782,6 @@ input[type="checkbox"] {
 
     [data-layout="phone"] .jog-offset { grid-area: offset; }
     [data-layout="phone"] .dro { grid-area: dro; min-height: calc(var(--axes, 3) * 40px + 8px); }
-    [data-layout="phone"] #jog-lock { grid-area: lock; }
     [data-layout="phone"] .jog-actions { grid-area: actions; }
     [data-layout="phone"] .jog-steps { grid-area: steps; }
 

@@ -4,7 +4,7 @@ import { resolveTab, panelsForTab, tabFromHash } from '../src/js/router.js';
 import { resolveColorMode } from '../src/js/color-mode.js';
 import { loadSettings, createSettings, DEFAULT_SETTINGS, STORAGE_KEY } from '../src/js/settings.js';
 import { baudrateOptions, controllerOptions, autoConnectPort } from '../src/js/views/connect.js';
-import { describeStatus, describePort } from '../src/js/views/header.js';
+import { describeStatus, describePort, describeNotice } from '../src/js/views/header.js';
 import { configuredPortName, describePortEntry, shortPortLabel } from '../src/js/ports.js';
 import { describeInstall } from '../src/js/pwa.js';
 
@@ -145,4 +145,20 @@ test('edited step lists keep the closest selected step, and feeds must be positi
     assert.equal(parseFeed('1500'), 1500);
     assert.equal(parseFeed('0'), null);
     assert.equal(parseFeed('abc'), null);
+});
+
+test('the header notice explains locks and states that need action, and nothing else', () => {
+    const open = { status: 'open' };
+    const idle = { state: 'idle' };
+    assert.equal(describeNotice({ status: 'closed' }, { activeState: 'Alarm' }, idle), null);
+    assert.equal(describeNotice(open, { activeState: 'Idle' }, idle), null);
+    assert.equal(describeNotice(open, { activeState: 'Run' }, idle), null, 'a Go to move needs no notice');
+    assert.equal(describeNotice(open, { activeState: 'Home' }, idle), null);
+    assert.equal(describeNotice(open, { activeState: 'Jog' }, idle), null);
+    assert.equal(describeNotice(open, { activeState: 'Run' }, { state: 'running' }).text, 'Job running, controls locked');
+    assert.equal(describeNotice(open, { activeState: 'Hold' }, { state: 'paused' }).text, 'Job paused, controls locked',
+        'a paused job wins over the hold it causes');
+    assert.equal(describeNotice(open, { activeState: 'Alarm' }, idle).tone, 'danger');
+    assert.equal(describeNotice(open, { activeState: 'Hold' }, idle).text, 'Resume or reset');
+    assert.match(describeNotice(open, { activeState: 'Door' }, idle).detail, /door is open/);
 });

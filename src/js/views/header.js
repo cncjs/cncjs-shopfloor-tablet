@@ -1,6 +1,10 @@
 /*
- * Header: machine state pill, connection label, Reset while connected, and
- * Unlock during an alarm.
+ * Header: machine state pill, connection label, Reset while connected,
+ * Unlock during an alarm, and Resume after a feed hold outside a job.
+ *
+ * When something needs explaining (a job locks the controls, an alarm, a
+ * hold), a short notice takes the place of the connection label, so it is
+ * visible on every tab; the full text is in its tooltip.
  */
 
 import { $ } from '../dom.js';
@@ -56,6 +60,60 @@ export function describePort(connection, configuredPorts = []) {
 }
 
 /**
+ * @brief Works out the notice shown in place of the connection label.
+ *
+ * Only states that need an explanation or an action get one. Short states
+ * that end on their own (Run after Go to, Home, Jog) get none: the pill shows
+ * them and the locked buttons are greyed out.
+ *
+ * @param connection - the connection slice of the model
+ * @param machine - the machine slice of the model
+ * @param workflow - the workflow slice of the model
+ * @return { text, detail, tone }, or null for none
+ */
+export function describeNotice(connection, machine, workflow) {
+    if (connection.status !== 'open') {
+        return null;
+    }
+    if (workflow.state === 'running') {
+        return {
+            text: 'Job running, controls locked',
+            detail: 'Jogging, zeroing and other commands are locked while the job runs.',
+            tone: 'muted'
+        };
+    }
+    if (workflow.state === 'paused') {
+        return {
+            text: 'Job paused, controls locked',
+            detail: 'Locked while the job is paused, so nothing runs in the middle of the program when it resumes.',
+            tone: 'warn'
+        };
+    }
+    switch (machine.activeState) {
+    case ACTIVE_STATE.ALARM:
+        return {
+            text: 'Home, or unlock',
+            detail: 'The machine is in alarm. Home it, or unlock it if you are sure of its position.',
+            tone: 'danger'
+        };
+    case ACTIVE_STATE.HOLD:
+        return {
+            text: 'Resume or reset',
+            detail: 'Stopped by a feed hold. Resume continues; Reset cancels what was running.',
+            tone: 'warn'
+        };
+    case ACTIVE_STATE.DOOR:
+        return {
+            text: 'Close the door, then resume',
+            detail: 'The safety door is open. Close it, then press Resume; Reset cancels what was running.',
+            tone: 'warn'
+        };
+    default:
+        return null;
+    }
+}
+
+/**
  * @brief Connects the header to the model.
  * @param options.model - the machine model
  * @param options.connection - the cncjs connection
@@ -66,23 +124,34 @@ export function mountHeader({ model, connection, root = document }) {
     const portLabel = $('#port-label', root);
     const actions = $('#header-actions', root);
     const unlockButton = $('#header-unlock', root);
+    const resumeButton = $('#header-resume', root);
 
     $('#header-reset', root).addEventListener('click', () => connection.command('reset'));
     unlockButton.addEventListener('click', () => connection.command('unlock'));
+    resumeButton.addEventListener('click', () => connection.command('cyclestart'));
 
     /**
      * @brief Updates the header from the model.
      */
     function render() {
-        const { server, connection: conn, machine } = model.get();
+        const { server, connection: conn, machine, workflow } = model.get();
         const { text, tone } = describeStatus(server, conn, machine);
         pill.textContent = text;
         pill.className = `pill ${tone}`;
-        portLabel.textContent = describePort(conn, server.configuredPorts);
+
+        const port = describePort(conn, server.configuredPorts);
+        const notice = describeNotice(conn, machine, workflow);
+        portLabel.textContent = notice ? notice.text : port;
+        portLabel.className = notice ? `label port-label notice ${notice.tone}` : 'label port-label';
+        portLabel.title = notice ? `${notice.detail}\n${port}` : port;
+
         actions.hidden = conn.status !== 'open';
         unlockButton.hidden = machine.activeState !== ACTIVE_STATE.ALARM;
+        // A paused job is resumed from the Run tab (gcode:resume); this is for a hold outside a job.
+        resumeButton.hidden = workflow.state !== 'idle'
+            || (machine.activeState !== ACTIVE_STATE.HOLD && machine.activeState !== ACTIVE_STATE.DOOR);
     }
 
-    model.subscribe(['server', 'connection', 'machine'], render);
+    model.subscribe(['server', 'connection', 'machine', 'workflow'], render);
     render();
 }

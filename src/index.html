@@ -28,7 +28,7 @@
     <header class="app-header">
         <div class="connection-info">
             <span id="state-pill" class="pill muted" role="status">Connecting</span>
-            <span id="port-label" class="label port-label"></span>
+            <span id="port-label" class="label port-label" aria-live="polite"></span>
         </div>
         <nav class="header-tabs" aria-label="Main">
             <a class="header-tab" href="#/machine" data-tab="machine">
@@ -53,10 +53,11 @@
             </a>
         </nav>
         <div id="header-actions" class="header-actions" hidden>
+            <button id="header-resume" type="button" class="btn primary" title="Continue after a feed hold or a closed safety door (cycle start)" hidden>Resume</button>
             <button id="header-unlock" type="button" class="btn primary" title="Clear the alarm lock ($X). If the machine position may be lost, home first." hidden>Unlock</button>
-            <button id="header-reset" type="button" class="btn danger" title="Soft reset: stops motion and any running job">
+            <button id="header-reset" type="button" class="btn danger" title="Soft reset: stops motion and any running job" aria-label="Reset">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>
-                Reset
+                <span class="btn-text">Reset</span>
             </button>
         </div>
         <a class="icon-btn settings-link" href="#/settings" data-tab="settings" aria-label="Settings" title="Settings">
@@ -116,7 +117,6 @@
                 <div id="wcs-seg" class="seg grow" role="group" aria-label="Work offset"></div>
             </div>
             <section id="dro" class="card dro" aria-label="Work position"></section>
-            <div id="jog-lock" class="banner warn" role="status" hidden><span id="jog-lock-text" class="grow"></span></div>
             <div class="action-row jog-actions">
                 <div class="action-group">
                     <button id="home-button" type="button" class="btn grow" title="Run the homing cycle">

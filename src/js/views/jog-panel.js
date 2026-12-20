@@ -108,8 +108,6 @@ export function gotoConfirmation({ positions, units, offset }) {
 export function mountJogPanel({ model, connection, settings, confirm, root = document }) {
     const wcsSeg = $('#wcs-seg', root);
     const dro = $('#dro', root);
-    const lockBanner = $('#jog-lock', root);
-    const lockText = $('#jog-lock-text', root);
     const homeButton = $('#home-button', root);
     const zeroXY = $('#zero-xy', root);
     const zeroAll = $('#zero-all', root);
@@ -348,8 +346,6 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
      */
     function renderAvailability() {
         const { availability, type } = current();
-        lockBanner.hidden = !availability.reason;
-        lockText.textContent = availability.reason;
         for (const button of jogButtons) {
             button.disabled = !availability.canJog;
         }
