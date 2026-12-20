@@ -968,6 +968,94 @@ dialog.sheet::backdrop {
     }
 }
 
+/* ---------- Files panel ---------- */
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.files-path {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.files-loaded-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Rows are buttons: full width, left aligned, no button chrome. */
+.file-row {
+    width: 100%;
+    margin: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.list > .file-row:first-child,
+.list > .file-selected:first-child > .file-row {
+    border-top: 0;
+}
+
+.list-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--muted);
+}
+
+.file-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.file-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-selected {
+    background: var(--accent-soft);
+    border-top: 1px solid var(--border);
+}
+
+.file-selected > .file-row {
+    border-top: 0;
+}
+
+.file-selected .list-icon {
+    color: var(--accent);
+}
+
+.file-actions {
+    display: flex;
+    gap: 8px;
+    padding: 0 12px 12px 46px;
+}
+
+.file-reason {
+    margin: 0;
+    padding: 0 12px 12px 46px;
+}
+
 /* ---------- Position color choice (Settings) ---------- */
 
 .color-choice {

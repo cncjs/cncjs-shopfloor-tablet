@@ -69,3 +69,26 @@ test('apiGet sends the bearer token and throws on errors', async () => {
 
     await assert.rejects(apiGet('/api/state?key=x', 'tok', fakeFetch(404, {})), /404/);
 });
+
+test('apiRequest sends JSON or raw bodies and reports the server message', async () => {
+    const { apiRequest } = await import('../src/js/session.js');
+    const calls = [];
+    const fetchFn = async (path, init) => {
+        calls.push({ path, init });
+        if (path.includes('missing')) {
+            return { ok: false, status: 404, json: async () => ({ msg: 'File not found' }) };
+        }
+        return { ok: true, status: 200, json: async () => ({ done: true }) };
+    };
+    assert.deepEqual(await apiRequest('/api/watch/files', { token: 't', method: 'POST', json: { path: 'pcb' }, fetchFn }), { done: true });
+    assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer t');
+    assert.equal(calls[0].init.body, '{"path":"pcb"}');
+
+    await apiRequest('/api/watch/file?file=a.nc', { token: 't', method: 'PUT', body: 'G0 X0', fetchFn });
+    assert.equal(calls[1].init.headers['Content-Type'], 'application/octet-stream');
+    assert.equal(calls[1].init.body, 'G0 X0');
+
+    await assert.rejects(apiRequest('/api/watch/file?file=missing', { token: 't', fetchFn }),
+        (err) => err.message === 'File not found' && err.status === 404);
+});

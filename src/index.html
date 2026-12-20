@@ -163,8 +163,33 @@
         <section class="panel" data-panel="mdi" aria-label="MDI" hidden>
             <div class="card placeholder">MDI, the console and macros are being built.</div>
         </section>
-        <section class="panel" data-panel="files" aria-label="Files" hidden>
-            <div class="card placeholder">The file browser is being built.</div>
+        <section class="panel files-panel" data-panel="files" aria-label="Files" hidden>
+            <div class="row">
+                <button id="files-up" type="button" class="icon-btn" aria-label="Up one folder" title="Up one folder">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                </button>
+                <span id="files-path" class="grow mono files-path"></span>
+                <button id="files-refresh" type="button" class="icon-btn" aria-label="Refresh" title="Read the folder again">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>
+                </button>
+                <label class="btn" title="Upload a file from this device to the top of the watch folder">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+                    Upload
+                    <input id="files-upload" type="file" class="visually-hidden">
+                </label>
+            </div>
+            <div class="row">
+                <input id="files-filter" type="search" class="field grow" placeholder="Filter files" aria-label="Filter files" autocomplete="off">
+                <div id="files-sort" class="seg" role="group" aria-label="Sort files"></div>
+            </div>
+            <div id="files-loaded" class="row card card-padded" hidden>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--ok); flex-shrink: 0"><path d="M5 12l5 5L20 7"/></svg>
+                <span class="grow files-loaded-text">Loaded <strong id="files-loaded-name"></strong></span>
+                <button id="files-unload" type="button" class="btn">Unload</button>
+            </div>
+            <p id="files-message" class="label" role="status" style="margin: 0" hidden></p>
+            <section id="files-list" class="card list" aria-label="Files in this folder"></section>
+            <p id="files-note" class="label" style="margin: 0"></p>
         </section>
         <section class="panel" data-panel="probe" aria-label="Probe" hidden>
             <div class="card placeholder">The probe wizard is being built.</div>

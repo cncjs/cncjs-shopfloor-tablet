@@ -4,7 +4,7 @@
 
 import { createModel } from './model.js';
 import { CncConnection } from './connection.js';
-import { signIn, loginUrl } from './session.js';
+import { signIn, loginUrl, apiRequest } from './session.js';
 import { createSettings } from './settings.js';
 import { applyPositionColors } from './position-colors.js';
 import { createColorMode } from './color-mode.js';
@@ -14,6 +14,7 @@ import { mountConnectPanel } from './views/connect.js';
 import { mountSettingsPanel } from './views/settings-panel.js';
 import { mountJogPanel } from './views/jog-panel.js';
 import { createConfirm } from './views/confirm.js';
+import { mountFilesPanel } from './views/files-panel.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
 
@@ -79,7 +80,10 @@ async function boot() {
     const connection = new CncConnection({ io: window.io, model });
     mountHeader({ model, connection });
     mountConnectPanel({ model, connection, settings });
-    mountJogPanel({ model, connection, settings, confirm: createConfirm() });
+    const confirm = createConfirm();
+    const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token });
+    mountJogPanel({ model, connection, settings, confirm });
+    mountFilesPanel({ model, connection, settings, router, confirm, api });
     mountSettingsPanel({ model, connection, settings, installer, fullscreen, version: VERSION });
 
     let previousStatus = model.get().connection.status;

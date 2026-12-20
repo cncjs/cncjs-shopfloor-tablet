@@ -1,0 +1,299 @@
+/*
+ * Files panel: browse the cncjs watch folder, load and unload a program,
+ * and upload a file from this device.
+ *
+ * The folder is read when the panel is shown and when Refresh is tapped;
+ * cncjs does not announce changes. Tapping a file selects it and shows its
+ * Load button; after loading, the panel switches to the Run tab (Machine on
+ * a tablet).
+ */
+
+import { $, el } from '../dom.js';
+import {
+    joinPath, parentPath, pathSegments, arrangeEntries, formatSize, formatDate, loadAvailability
+} from '../files.js';
+
+const FOLDER_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const FILE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/></svg>';
+
+/**
+ * @brief Makes an element from a trusted SVG string (the icons above).
+ * @param markup - SVG source
+ * @return the element
+ */
+function icon(markup) {
+    const holder = document.createElement('span');
+    holder.className = 'list-icon';
+    holder.innerHTML = markup;
+    return holder;
+}
+
+/**
+ * @brief Connects the Files panel.
+ * @param options.model - the machine model
+ * @param options.connection - the cncjs connection
+ * @param options.settings - the settings store (filesSort)
+ * @param options.router - the router, to load the folder when the panel shows and to switch tabs after loading
+ * @param options.confirm - the confirmation sheet, for replacing a file on upload
+ * @param options.api - (path, options) => Promise, an authenticated apiRequest
+ * @param options.root - the document
+ */
+export function mountFilesPanel({ model, connection, settings, router, confirm, api, root = document }) {
+    const upButton = $('#files-up', root);
+    const pathLabel = $('#files-path', root);
+    const refreshButton = $('#files-refresh', root);
+    const uploadInput = $('#files-upload', root);
+    const filterInput = $('#files-filter', root);
+    const sortSeg = $('#files-sort', root);
+    const loadedRow = $('#files-loaded', root);
+    const loadedName = $('#files-loaded-name', root);
+    const unloadButton = $('#files-unload', root);
+    const message = $('#files-message', root);
+    const list = $('#files-list', root);
+    const note = $('#files-note', root);
+
+    let folder = '';
+    let entries = [];
+    let selected = '';
+    let state = 'idle'; // 'idle' | 'loading' | 'error' | 'unconfigured'
+    let errorText = '';
+    let request = 0;
+    let wasShown = false;
+
+    /**
+     * @brief Shows a status line under the loaded file, or hides it.
+     * @param text - the text, '' to hide
+     * @param tone - '' or 'danger'
+     */
+    function say(text, tone = '') {
+        message.hidden = !text;
+        message.textContent = text;
+        message.style.color = tone === 'danger' ? 'var(--danger)' : '';
+    }
+
+    /**
+     * @brief Reads the current folder from cncjs.
+     */
+    async function refresh() {
+        const id = ++request;
+        state = 'loading';
+        renderList();
+        try {
+            const status = await api('/api/watch/status');
+            if (id !== request) {
+                return;
+            }
+            if (status && status.configured === false) {
+                state = 'unconfigured';
+                entries = [];
+                renderList();
+                return;
+            }
+            const result = await api('/api/watch/files', { method: 'POST', json: { path: folder } });
+            if (id !== request) {
+                return;
+            }
+            entries = Array.isArray(result?.files) ? result.files : [];
+            state = 'idle';
+        } catch (err) {
+            if (id !== request) {
+                return;
+            }
+            state = 'error';
+            errorText = err.message || 'The folder could not be read.';
+            entries = [];
+        }
+        renderList();
+    }
+
+    /**
+     * @brief Opens another folder.
+     * @param path - the folder, relative to the watch folder
+     */
+    function openFolder(path) {
+        folder = path;
+        selected = '';
+        filterInput.value = '';
+        renderHead();
+        refresh();
+    }
+
+    /**
+     * @brief Loads a file into cncjs and switches to the Run tab.
+     * @param path - the file, relative to the watch folder
+     */
+    function load(path) {
+        const { connection: conn, workflow } = model.get();
+        if (!loadAvailability({ connected: conn.status === 'open', workflow: workflow.state }).canLoad) {
+            return;
+        }
+        say(`Loading ${path}…`);
+        connection.command('watchdir:load', path, (err) => {
+            if (err) {
+                say(`Could not load ${path}${err.message ? `: ${err.message}` : '.'}`, 'danger');
+                return;
+            }
+            say('');
+            root.defaultView.location.hash = router.current().layout === 'tablet' ? '#/machine' : '#/run';
+        });
+    }
+
+    /**
+     * @brief Uploads a file from this device to the top of the watch folder.
+     * @param file - a File from the file input
+     */
+    async function upload(file) {
+        try {
+            // The server replaces an existing file without asking, so ask here.
+            const top = folder === '' ? { files: entries } : await api('/api/watch/files', { method: 'POST', json: { path: '' } });
+            const exists = (top?.files || []).some((entry) => entry.type === 'f' && entry.name === file.name);
+            if (exists && !(await confirm.ask({
+                title: `Replace ${file.name}?`,
+                message: `The watch folder already has ${file.name}. The upload replaces it.`,
+                confirmLabel: 'Replace'
+            }))) {
+                return;
+            }
+            say(`Uploading ${file.name} (${formatSize(file.size)})…`);
+            await api(`/api/watch/file?file=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file });
+            say(`Uploaded ${file.name} to the top of the watch folder.`);
+            folder = '';
+            selected = file.name;
+            filterInput.value = '';
+            renderHead();
+            await refresh();
+        } catch (err) {
+            say(`Could not upload ${file.name}: ${err.message || 'unknown error'}`, 'danger');
+        }
+    }
+
+    /**
+     * @brief Shows the folder path and the sort choice.
+     */
+    function renderHead() {
+        // The watch folder's own name is not known here; inside it, the path alone is clearer.
+        pathLabel.textContent = folder ? `/ ${pathSegments(folder).join(' / ')}` : 'Watch folder';
+        pathLabel.title = folder ? `Watch folder / ${folder}` : 'The top of the watch folder';
+        upButton.disabled = folder === '';
+        const sort = settings.get().filesSort;
+        sortSeg.replaceChildren(...[['date', 'Date', 'Newest first'], ['name', 'Name', 'By name']].map(([value, label, title]) => el('button', {
+            type: 'button',
+            title,
+            'aria-pressed': sort === value ? 'true' : 'false',
+            onclick: () => settings.update({ filesSort: value })
+        }, label)));
+        note.textContent = 'Uploads go to the top of the watch folder.';
+    }
+
+    /**
+     * @brief Shows the loaded program and the Unload button.
+     */
+    function renderLoaded() {
+        const { gcode, workflow, connection: conn } = model.get();
+        loadedRow.hidden = !gcode.loaded;
+        loadedName.textContent = gcode.name;
+        unloadButton.disabled = conn.status !== 'open' || workflow.state !== 'idle';
+        unloadButton.title = unloadButton.disabled ? 'Stop the job before unloading' : 'Unload the program from cncjs';
+    }
+
+    /**
+     * @brief Builds the list of folders and files.
+     */
+    function renderList() {
+        if (state === 'loading' && entries.length === 0) {
+            list.replaceChildren(el('div', { class: 'list-item label' }, 'Reading the folder…'));
+            return;
+        }
+        if (state === 'unconfigured') {
+            list.replaceChildren(el('div', { class: 'list-item label' },
+                'cncjs has no watch folder. Add "watchDirectory" to .cncrc and restart cncjs.'));
+            return;
+        }
+        if (state === 'error') {
+            list.replaceChildren(el('div', { class: 'list-item', style: 'color: var(--danger)' }, errorText));
+            return;
+        }
+
+        const { gcode, connection: conn, workflow } = model.get();
+        const availability = loadAvailability({ connected: conn.status === 'open', workflow: workflow.state });
+        const shown = arrangeEntries(entries, { sort: settings.get().filesSort, filter: filterInput.value });
+        if (shown.length === 0) {
+            list.replaceChildren(el('div', { class: 'list-item label' }, filterInput.value ? 'No file matches the filter.' : 'This folder is empty.'));
+            return;
+        }
+
+        list.replaceChildren(...shown.map((entry) => {
+            const path = joinPath(folder, entry.name);
+            if (entry.type === 'd') {
+                return el('button', {
+                    type: 'button',
+                    class: 'list-item file-row',
+                    onclick: () => openFolder(path)
+                }, icon(FOLDER_ICON), el('span', { class: 'file-name grow' }, entry.name));
+            }
+
+            const isLoaded = gcode.loaded && gcode.name === path;
+            const meta = [formatSize(entry.size), formatDate(entry.mtime), isLoaded ? 'loaded' : ''].filter(Boolean).join(' · ');
+            const row = el('button', {
+                type: 'button',
+                class: 'list-item file-row',
+                'aria-expanded': selected === entry.name ? 'true' : 'false',
+                onclick: () => {
+                    selected = selected === entry.name ? '' : entry.name;
+                    renderList();
+                }
+            }, icon(FILE_ICON), el('span', { class: 'file-text grow' },
+                el('span', { class: 'file-name' }, entry.name),
+                el('span', { class: 'label' }, meta)));
+            if (selected !== entry.name) {
+                return row;
+            }
+            return el('div', { class: 'file-selected' }, row,
+                el('div', { class: 'file-actions' },
+                    el('button', {
+                        type: 'button',
+                        class: 'btn primary grow',
+                        disabled: !availability.canLoad,
+                        title: availability.reason || `Load ${entry.name} into cncjs`,
+                        onclick: () => load(path)
+                    }, isLoaded ? 'Load again' : 'Load')),
+                availability.reason ? el('p', { class: 'label file-reason' }, availability.reason) : null);
+        }));
+    }
+
+    upButton.addEventListener('click', () => openFolder(parentPath(folder)));
+    refreshButton.addEventListener('click', refresh);
+    filterInput.addEventListener('input', renderList);
+    unloadButton.addEventListener('click', () => connection.command('gcode:unload'));
+    uploadInput.addEventListener('change', () => {
+        const [file] = uploadInput.files || [];
+        uploadInput.value = '';
+        if (file) {
+            upload(file);
+        }
+    });
+
+    settings.subscribe(() => {
+        renderHead();
+        renderList();
+    });
+    model.subscribe(['gcode', 'workflow', 'connection'], () => {
+        renderLoaded();
+        renderList();
+    });
+    // Read the folder each time the panel comes into view.
+    router.subscribe(({ panels }) => {
+        const shown = panels.includes('files');
+        if (shown && !wasShown) {
+            refresh();
+        }
+        wasShown = shown;
+    });
+
+    renderHead();
+    renderLoaded();
+    if (router.current().panels.includes('files')) {
+        wasShown = true;
+        refresh();
+    }
+}

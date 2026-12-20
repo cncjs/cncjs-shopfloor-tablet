@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { jobControls, formatDuration, jobProgress, describeHold, modalLine } from '../src/js/run.js';
+
+test('job buttons follow the workflow and the machine state', () => {
+    const base = { connected: true, loaded: true, workflow: 'idle', activeState: 'Idle' };
+    assert.deepEqual(jobControls(base), { canStart: true, canPause: false, canResume: false, canStop: false, canUnload: true });
+    assert.equal(jobControls({ ...base, activeState: 'Alarm' }).canStart, false);
+    assert.equal(jobControls({ ...base, activeState: '' }).canStart, true, 'Marlin reports no state');
+    assert.equal(jobControls({ ...base, loaded: false }).canStart, false);
+    assert.deepEqual(jobControls({ ...base, workflow: 'running', activeState: 'Run' }),
+        { canStart: false, canPause: true, canResume: false, canStop: true, canUnload: false });
+    assert.deepEqual(jobControls({ ...base, workflow: 'paused', activeState: 'Hold' }),
+        { canStart: false, canPause: false, canResume: true, canStop: true, canUnload: false });
+    assert.equal(Object.values(jobControls({ ...base, connected: false })).some(Boolean), false);
+});
+
+test('durations read like a clock', () => {
+    assert.equal(formatDuration(42_000), '0:42');
+    assert.equal(formatDuration(724_000), '12:04');
+    assert.equal(formatDuration(3_729_000), '1:02:09');
+    assert.equal(formatDuration(0), '');
+});
+
+test('progress counts acknowledged lines', () => {
+    assert.deepEqual(jobProgress({ total: 4812, sent: 1800, received: 1734 }), { line: 1734, total: 4812, percent: 36 });
+    assert.deepEqual(jobProgress({ total: 0, received: 0 }), { line: 0, total: 0, percent: 0 });
+    assert.deepEqual(jobProgress({ total: 10, received: 12 }), { line: 10, total: 10, percent: 100 });
+});
+
+test('hold reasons explain the pause; tool changes and errors ask before resuming', () => {
+    assert.deepEqual(describeHold({ data: 'M6', msg: 'T2 M6' }), { title: 'Tool change (M6)', message: 'T2 M6', needsConfirm: true });
+    assert.equal(describeHold({ data: 'M0', msg: 'Check clamps' }).title, 'Program pause (M0)');
+    assert.equal(describeHold({ err: true, msg: 'error:22' }).needsConfirm, true);
+    assert.equal(describeHold(null).title, 'Paused');
+});
+
+test('the modal line lists the active groups, spindle, tool and feed', () => {
+    assert.equal(modalLine({
+        modal: { motion: 'G1', wcs: 'G54', plane: 'G17', units: 'G21', distance: 'G90', feedrate: 'G94', spindle: 'M3', coolant: 'M9' },
+        tool: 1, spindle: 12000, feedrate: 600
+    }), 'G54 G17 G21 G90 G94 · M3 S12000 · T1 F600');
+    assert.equal(modalLine({ modal: { wcs: 'G55', spindle: 'M5', coolant: 'M8' }, tool: '', spindle: 0, feedrate: 0 }), 'G55 · M5 M8');
+    assert.equal(modalLine({}), '');
+});

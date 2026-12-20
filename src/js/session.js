@@ -74,3 +74,43 @@ export async function apiGet(path, token, fetchFn = globalThis.fetch) {
     }
     return res.json();
 }
+
+/**
+ * @brief Sends an authenticated request to the cncjs REST API.
+ *
+ * cncjs answers errors with { msg }; that text becomes the error message, and
+ * the HTTP status is kept on the error as `status`.
+ *
+ * @param path - API path, e.g. '/api/watch/files'
+ * @param options.token - session token
+ * @param options.method - 'GET', 'POST', 'PUT' or 'DELETE'
+ * @param options.json - a body to send as JSON
+ * @param options.body - a raw body (e.g. a File), sent as application/octet-stream
+ * @param options.fetchFn - fetch implementation, for tests
+ * @return {Promise} resolving to the parsed JSON body (null when there is none)
+ * @throws an Error with `status` when the server answers with an error status
+ */
+export async function apiRequest(path, { token, method = 'GET', json, body, fetchFn = globalThis.fetch } = {}) {
+    const headers = { Authorization: 'Bearer ' + token };
+    let payload;
+    if (json !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        payload = JSON.stringify(json);
+    } else if (body !== undefined) {
+        headers['Content-Type'] = 'application/octet-stream';
+        payload = body;
+    }
+    const res = await fetchFn(path, { method, headers, body: payload });
+    let data = null;
+    try {
+        data = await res.json();
+    } catch {
+        data = null;
+    }
+    if (!res.ok) {
+        const err = new Error(data?.msg || `${method} ${path} failed: ${res.status}`);
+        err.status = res.status;
+        throw err;
+    }
+    return data;
+}
