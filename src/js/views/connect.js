@@ -1,6 +1,6 @@
 /*
- * Connection page: pick a serial port, controller and baud rate, and connect;
- * while connected, it shows the connection and offers Disconnect.
+ * Connection page: pick a serial port, controller and baud rate, and connect.
+ * It is shown while no machine is connected; Disconnect is in Settings.
  *
  * - The last used port is opened automatically once per page load, if the
  *   setting allows it and the port is listed. A port another client already
@@ -73,13 +73,8 @@ export function mountConnectPanel({ model, connection, settings, root = document
     const autoRow = $('#auto-connect-row', root);
     const errorText = $('#connect-error', root);
     const noPorts = $('#no-ports', root);
-    const title = $('#connect-title', root);
     const subtitle = $('#connect-subtitle', root);
     const form = $('#connect-form', root);
-    const connectedCard = $('#connected-card', root);
-    const connectedName = $('#connected-name', root);
-    const connectedDetails = $('#connected-details', root);
-    const disconnectButton = $('#disconnect-button', root);
 
     let selectedPort = settings.get().port;
     let autoConnectDone = false;
@@ -163,7 +158,7 @@ export function mountConnectPanel({ model, connection, settings, root = document
     }
 
     /**
-     * @brief Switches between the connect form and the connected view, and updates the button, banner and error text.
+     * @brief Switches between the connect form and the lost-connection banner, and updates the button and error text.
      */
     function renderButton() {
         const conn = model.get().connection;
@@ -172,18 +167,10 @@ export function mountConnectPanel({ model, connection, settings, root = document
         const connected = conn.status === 'open' || conn.status === 'restoring';
         const lost = conn.lost && !connected;
 
-        title.textContent = connected ? 'Connection' : 'Connect to controller';
-        subtitle.hidden = connected || lost;
-        form.hidden = connected || lost;
+        subtitle.hidden = lost;
+        form.hidden = lost;
         autoRow.hidden = lost;
-        connectButton.hidden = connected || lost;
-        connectedCard.hidden = !connected;
-        if (connected) {
-            const name = configuredPortName(conn.port, configuredPorts);
-            connectedName.textContent = name || conn.port;
-            connectedDetails.textContent = [name ? conn.port : '', conn.controllerType, conn.baudrate].filter(Boolean).join(' · ');
-        }
-        disconnectButton.disabled = conn.status !== 'open';
+        connectButton.hidden = lost;
 
         lostBanner.hidden = !lost;
         if (lost) {
@@ -216,7 +203,6 @@ export function mountConnectPanel({ model, connection, settings, root = document
     }
 
     connectButton.addEventListener('click', connectSelected);
-    disconnectButton.addEventListener('click', () => connection.close());
     reconnectButton.addEventListener('click', reconnectLost);
     lostDisconnectButton.addEventListener('click', () => connection.dismissLost());
     refreshButton.addEventListener('click', () => connection.listPorts());

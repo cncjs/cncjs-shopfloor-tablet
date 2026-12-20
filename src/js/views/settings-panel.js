@@ -1,6 +1,7 @@
 /*
- * Settings panel. For now: color mode and a link to the connection page;
- * jogging and the rest follow with their features.
+ * Settings panel. For now: color mode, the connection (Disconnect and
+ * Connect automatically) and installing; jogging and the rest follow with
+ * their features.
  */
 
 import { $, el } from '../dom.js';
@@ -15,23 +16,33 @@ const COLOR_MODE_CHOICES = [
 ];
 
 /**
- * @brief Connects the settings panel to the settings and the model.
+ * @brief Connects the settings panel to the settings, the model and the connection.
  * @param options.model - the machine model
+ * @param options.connection - the cncjs connection
  * @param options.settings - the settings store
  * @param options.installer - the installer from createInstaller()
  * @param options.version - the version of this UI, shown at the bottom
  * @param options.root - the document
  */
-export function mountSettingsPanel({ model, settings, installer, version, root = document }) {
+export function mountSettingsPanel({ model, connection, settings, installer, version, root = document }) {
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
     const connectionLabel = $('#settings-connection', root);
+    const disconnectButton = $('#settings-disconnect', root);
+    const disconnectNote = $('#settings-disconnect-note', root);
+    const autoToggle = $('#settings-auto-connect', root);
 
     const installStatus = $('#install-status', root);
     const installButton = $('#install-button', root);
 
     $('#app-version', root).textContent = version;
     installButton.addEventListener('click', () => installer.prompt());
+    disconnectButton.addEventListener('click', () => {
+        connection.close();
+        // Back to the connection page, which shows the first tab again after reconnecting.
+        window.location.hash = '#/connect';
+    });
+    autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
 
     /**
      * @brief Rebuilds the color mode buttons and the explanation of the current choice.
@@ -50,12 +61,21 @@ export function mountSettingsPanel({ model, settings, installer, version, root =
     }
 
     /**
-     * @brief Shows the current connection.
+     * @brief Shows the current connection and whether it can be closed.
      */
     function renderConnection() {
         const { connection: conn, server } = model.get();
         const label = describePort(conn, server.configuredPorts);
         connectionLabel.textContent = label ? `${label} · ${conn.baudrate}` : 'Not connected';
+        disconnectButton.hidden = conn.status !== 'open';
+        disconnectNote.hidden = conn.status !== 'open';
+    }
+
+    /**
+     * @brief Shows the Connect automatically setting.
+     */
+    function renderAutoConnect() {
+        autoToggle.setAttribute('aria-checked', settings.get().autoConnect ? 'true' : 'false');
     }
 
     /**
@@ -68,9 +88,11 @@ export function mountSettingsPanel({ model, settings, installer, version, root =
     }
 
     settings.subscribe(renderColorMode);
+    settings.subscribe(renderAutoConnect);
     installer.subscribe(renderInstall);
     renderInstall();
     model.subscribe(['connection', 'server'], renderConnection);
     renderColorMode();
+    renderAutoConnect();
     renderConnection();
 }

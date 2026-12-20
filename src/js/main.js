@@ -73,7 +73,7 @@ async function boot() {
     const connection = new CncConnection({ io: window.io, model });
     mountHeader({ model, connection });
     mountConnectPanel({ model, connection, settings });
-    mountSettingsPanel({ model, settings, installer, version: VERSION });
+    mountSettingsPanel({ model, connection, settings, installer, version: VERSION });
 
     let previousStatus = model.get().connection.status;
     model.subscribe(['connection'], (conn) => {
