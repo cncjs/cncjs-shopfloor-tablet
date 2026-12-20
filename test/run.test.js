@@ -43,3 +43,11 @@ test('the modal line lists the active groups, spindle, tool and feed', () => {
     assert.equal(modalLine({ modal: { wcs: 'G55', spindle: 'M5', coolant: 'M8' }, tool: '', spindle: 0, feedrate: 0 }), 'G55 · M5 M8');
     assert.equal(modalLine({}), '');
 });
+
+test('the progress line reads ready, running and finished', async () => {
+    const { progressText } = await import('../src/js/views/run-panel.js');
+    assert.equal(progressText({ total: 4812, received: 0 }, 'idle'), '4,812 lines · ready');
+    assert.equal(progressText({ total: 4812, received: 1734, elapsedTime: 724_000, remainingTime: 1_290_000 }, 'running'),
+        'Line 1,734 of 4,812 · 12:04 · ≈ 21:30 left');
+    assert.equal(progressText({ total: 10, received: 10, startTime: 1000, finishTime: 61_000 }, 'idle'), 'Finished in 1:00');
+});

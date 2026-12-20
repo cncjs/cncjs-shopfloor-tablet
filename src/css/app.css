@@ -1056,6 +1056,85 @@ dialog.sheet::backdrop {
     padding: 0 12px 12px 46px;
 }
 
+/* ---------- Run panel ---------- */
+
+.run-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.run-name {
+    font-weight: 600;
+}
+
+.progress {
+    height: 8px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--surface-2);
+}
+
+.progress-bar {
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width .3s;
+}
+
+.overrides {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.override-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.override-row > .btn {
+    min-width: 48px;
+    padding: 0 10px;
+    font-size: 18px;
+}
+
+.override-row > .override-value {
+    min-width: 72px;
+    font-size: 15px;
+}
+
+.override-value.changed {
+    color: var(--warn);
+}
+
+.run-modal {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A phone on its side: the job on the left, overrides and modal state on the right. */
+@media (orientation: landscape) {
+    [data-layout="phone"] .run-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+            "job overrides"
+            "job modal";
+        column-gap: 16px;
+        row-gap: 8px;
+        align-items: start;
+    }
+
+    [data-layout="phone"] #run-empty,
+    [data-layout="phone"] #run-job { grid-area: job; }
+    [data-layout="phone"] .run-panel .overrides { grid-area: overrides; }
+    [data-layout="phone"] .run-modal { grid-area: modal; }
+}
+
 /* ---------- Position color choice (Settings) ---------- */
 
 .color-choice {

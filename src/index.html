@@ -157,8 +157,70 @@
             </div>
             <p id="jog-feed-label" class="label" style="margin: 0"></p>
         </section>
-        <section class="panel" data-panel="run" aria-label="Run" hidden>
-            <div class="card placeholder">Running jobs, the toolpath and overrides are being built.</div>
+        <section class="panel run-panel" data-panel="run" aria-label="Run" hidden>
+            <div id="run-empty" class="card card-padded run-empty">
+                <span class="grow">No program loaded.</span>
+                <a href="#/files" class="btn">Open Files</a>
+            </div>
+            <div id="run-job" class="stack" hidden>
+                <div class="row">
+                    <span class="grow file-text">
+                        <span id="run-name" class="file-name run-name"></span>
+                        <span id="run-meta" class="label"></span>
+                    </span>
+                    <button id="run-unload" type="button" class="btn">Unload</button>
+                </div>
+                <div id="run-hold" class="banner warn stack" role="status" hidden>
+                    <strong id="run-hold-title"></strong>
+                    <span id="run-hold-message" class="mono"></span>
+                </div>
+                <div class="run-progress">
+                    <div class="row">
+                        <span id="run-progress-text" class="grow label"></span>
+                        <span id="run-percent" class="mono"></span>
+                    </div>
+                    <div class="progress" role="progressbar" aria-label="Job progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div id="run-bar" class="progress-bar"></div>
+                    </div>
+                </div>
+                <div class="row">
+                    <button id="run-start" type="button" class="btn primary large grow">
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>
+                        Start
+                    </button>
+                    <button id="run-pause" type="button" class="btn large grow">
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+                        Pause
+                    </button>
+                    <button id="run-resume" type="button" class="btn primary large grow">
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>
+                        Resume
+                    </button>
+                    <button id="run-stop" type="button" class="btn danger large grow" title="Stop the job: the machine holds, then resets">
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>
+                        Stop
+                    </button>
+                </div>
+            </div>
+            <section class="card card-padded overrides" aria-label="Overrides">
+                <div class="override-row" data-override="feed">
+                    <span class="label grow">Feed</span>
+                    <button type="button" class="btn" data-step="-10" aria-label="Feed override down 10%">−</button>
+                    <button type="button" class="btn override-value mono" data-step="0" title="Back to 100%" aria-label="Feed override, tap for 100%">100%</button>
+                    <button type="button" class="btn" data-step="10" aria-label="Feed override up 10%">+</button>
+                </div>
+                <div class="override-row" data-override="spindle">
+                    <span class="label grow">Spindle</span>
+                    <button type="button" class="btn" data-step="-10" aria-label="Spindle override down 10%">−</button>
+                    <button type="button" class="btn override-value mono" data-step="0" title="Back to 100%" aria-label="Spindle override, tap for 100%">100%</button>
+                    <button type="button" class="btn" data-step="10" aria-label="Spindle override up 10%">+</button>
+                </div>
+                <div class="override-row">
+                    <span class="label grow">Rapid</span>
+                    <div id="run-rapid" class="seg mono" role="group" aria-label="Rapid override"></div>
+                </div>
+            </section>
+            <p id="run-modal" class="mono label run-modal"></p>
         </section>
         <section class="panel" data-panel="mdi" aria-label="MDI" hidden>
             <div class="card placeholder">MDI, the console and macros are being built.</div>

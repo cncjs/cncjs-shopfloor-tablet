@@ -15,6 +15,7 @@ import { mountSettingsPanel } from './views/settings-panel.js';
 import { mountJogPanel } from './views/jog-panel.js';
 import { createConfirm } from './views/confirm.js';
 import { mountFilesPanel } from './views/files-panel.js';
+import { mountRunPanel } from './views/run-panel.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
 
@@ -84,6 +85,7 @@ async function boot() {
     const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token });
     mountJogPanel({ model, connection, settings, confirm });
     mountFilesPanel({ model, connection, settings, router, confirm, api });
+    mountRunPanel({ model, connection, confirm });
     mountSettingsPanel({ model, connection, settings, installer, fullscreen, version: VERSION });
 
     let previousStatus = model.get().connection.status;
