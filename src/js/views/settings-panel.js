@@ -1,7 +1,7 @@
 /*
- * Settings panel. For now: color mode, the connection (Disconnect and
- * Connect automatically) and installing; jogging and the rest follow with
- * their features.
+ * Settings panel. For now: color mode, the connection (Disconnect, Close
+ * port, Connect automatically), full screen and installing; jogging and the
+ * rest follow with their features.
  */
 
 import { $, el } from '../dom.js';
@@ -21,10 +21,11 @@ const COLOR_MODE_CHOICES = [
  * @param options.connection - the cncjs connection
  * @param options.settings - the settings store
  * @param options.installer - the installer from createInstaller()
+ * @param options.fullscreen - the full screen controller from createFullscreen()
  * @param options.version - the version of this UI, shown at the bottom
  * @param options.root - the document
  */
-export function mountSettingsPanel({ model, connection, settings, installer, version, root = document }) {
+export function mountSettingsPanel({ model, connection, settings, installer, fullscreen, version, root = document }) {
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
     const connectionLabel = $('#settings-connection', root);
@@ -33,6 +34,8 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
     const closePortButton = $('#settings-close-port', root);
     const disconnectNote = $('#settings-disconnect-note', root);
     const autoToggle = $('#settings-auto-connect', root);
+    const fullscreenToggle = $('#fullscreen-toggle', root);
+    const fullscreenHint = $('#fullscreen-hint', root);
 
     const installStatus = $('#install-status', root);
     const installButton = $('#install-button', root);
@@ -49,6 +52,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
         window.location.hash = '#/connect';
     });
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
+    fullscreenToggle.addEventListener('click', () => fullscreen.setEnabled(!settings.get().fullscreen));
 
     /**
      * @brief Rebuilds the color mode buttons and the explanation of the current choice.
@@ -85,6 +89,17 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
     }
 
     /**
+     * @brief Shows the full screen setting, or why it is not available.
+     */
+    function renderFullscreen() {
+        fullscreenToggle.setAttribute('aria-checked', settings.get().fullscreen ? 'true' : 'false');
+        if (!fullscreen.supported) {
+            fullscreenToggle.hidden = true;
+            fullscreenHint.textContent = 'This browser does not allow web pages to go full screen.';
+        }
+    }
+
+    /**
      * @brief Shows whether and how the app can be installed.
      */
     function renderInstall() {
@@ -95,10 +110,12 @@ export function mountSettingsPanel({ model, connection, settings, installer, ver
 
     settings.subscribe(renderColorMode);
     settings.subscribe(renderAutoConnect);
+    settings.subscribe(renderFullscreen);
     installer.subscribe(renderInstall);
     renderInstall();
     model.subscribe(['connection', 'server'], renderConnection);
     renderColorMode();
     renderAutoConnect();
+    renderFullscreen();
     renderConnection();
 }

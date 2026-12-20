@@ -17,7 +17,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     autoConnect: true,
     port: '',
     baudrate: 115200,
-    controllerType: 'Grbl'
+    controllerType: 'Grbl',
+    // Keep the page in full screen; re-entered on the next tap after the system leaves it.
+    fullscreen: false
 });
 
 /**

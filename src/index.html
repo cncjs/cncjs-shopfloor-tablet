@@ -153,6 +153,10 @@
             </div>
             <h2 class="section-title">App</h2>
             <div class="card card-padded">
+                <div id="fullscreen-row" class="setting-row">
+                    <span class="grow"><span style="display: block">Full screen</span><span id="fullscreen-hint" class="label">Hides the status bar and browser controls. After switching apps, the next tap returns to full screen.</span></span>
+                    <button id="fullscreen-toggle" type="button" class="toggle" role="switch" data-fullscreen-switch aria-checked="false" aria-label="Full screen"></button>
+                </div>
                 <div class="setting-row">
                     <span class="grow"><span style="display: block">Install as app</span><span id="install-status" class="label"></span></span>
                     <button id="install-button" type="button" class="btn" hidden>Install</button>

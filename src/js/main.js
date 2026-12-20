@@ -12,6 +12,7 @@ import { mountHeader } from './views/header.js';
 import { mountConnectPanel } from './views/connect.js';
 import { mountSettingsPanel } from './views/settings-panel.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
+import { createFullscreen } from './fullscreen.js';
 
 export const VERSION = '3.0.0-alpha.0';
 
@@ -45,6 +46,7 @@ async function boot() {
     registerServiceWorker(window);
     const installer = createInstaller(window);
     const settings = createSettings();
+    const fullscreen = createFullscreen({ settings, doc: document });
     const model = createModel();
     const router = createRouter({ win: window });
     // Until signed in, the cncjs color mode is unknown; the device preference stands in.
@@ -73,7 +75,7 @@ async function boot() {
     const connection = new CncConnection({ io: window.io, model });
     mountHeader({ model, connection });
     mountConnectPanel({ model, connection, settings });
-    mountSettingsPanel({ model, connection, settings, installer, version: VERSION });
+    mountSettingsPanel({ model, connection, settings, installer, fullscreen, version: VERSION });
 
     let previousStatus = model.get().connection.status;
     model.subscribe(['connection'], (conn) => {
