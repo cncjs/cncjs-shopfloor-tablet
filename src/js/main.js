@@ -11,6 +11,7 @@ import { createRouter } from './router.js';
 import { mountHeader } from './views/header.js';
 import { mountConnectPanel } from './views/connect.js';
 import { mountSettingsPanel } from './views/settings-panel.js';
+import { mountJogPanel } from './views/jog-panel.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
 
@@ -75,6 +76,7 @@ async function boot() {
     const connection = new CncConnection({ io: window.io, model });
     mountHeader({ model, connection });
     mountConnectPanel({ model, connection, settings });
+    mountJogPanel({ model, connection, settings });
     mountSettingsPanel({ model, connection, settings, installer, fullscreen, version: VERSION });
 
     let previousStatus = model.get().connection.status;

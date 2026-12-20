@@ -110,8 +110,51 @@
             <a href="/" class="label" style="color: var(--accent); text-align: center">Open the full cncjs interface</a>
         </section>
 
-        <section class="panel" data-panel="jog" aria-label="Jog" hidden>
-            <div class="card placeholder">Jogging, positions and work offsets are being built.</div>
+        <section class="panel jog-panel" data-panel="jog" aria-label="Jog" hidden>
+            <div class="row">
+                <span class="label" style="width: 52px">Offset</span>
+                <div id="wcs-seg" class="seg grow" role="group" aria-label="Work offset"></div>
+            </div>
+            <section id="dro" class="card dro" aria-label="Work position"></section>
+            <div id="jog-lock" class="banner warn" role="status" hidden><span id="jog-lock-text" class="grow"></span></div>
+            <div class="row">
+                <button id="home-button" type="button" class="btn grow" title="Run the homing cycle">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>
+                    Home
+                </button>
+                <button id="zero-xy" type="button" class="btn grow" title="Set X and Y of the work position to 0 here">Zero XY</button>
+                <button id="zero-all" type="button" class="btn grow" title="Set every axis of the work position to 0 here">Zero all</button>
+                <button id="goto-xy0" type="button" class="btn grow" title="Move to X0 Y0 at rapid speed, at the current Z height">X0 Y0</button>
+            </div>
+            <div class="row">
+                <span class="label" style="width: 52px">Step</span>
+                <div id="step-seg" class="seg grow mono" role="group" aria-label="Jog step"></div>
+                <span id="units-label" class="label mono" style="width: 28px; text-align: right">mm</span>
+            </div>
+            <div class="jog-pad">
+                <div class="jog-grid">
+                    <button type="button" class="btn jog-btn diagonal" data-jog="X-,Y+" aria-label="Jog X minus, Y plus" title="Jog X minus, Y plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(-45deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+                    <button type="button" class="btn jog-btn" data-jog="Y+">Y+</button>
+                    <button type="button" class="btn jog-btn diagonal" data-jog="X+,Y+" aria-label="Jog X plus, Y plus" title="Jog X plus, Y plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(45deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+                    <button type="button" class="btn jog-btn" data-jog="X-">X−</button>
+                    <button id="jog-cancel" type="button" class="btn jog-btn" aria-label="Stop jogging" title="Stop jogging" style="color: var(--danger)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>
+                    </button>
+                    <button type="button" class="btn jog-btn" data-jog="X+">X+</button>
+                    <button type="button" class="btn jog-btn diagonal" data-jog="X-,Y-" aria-label="Jog X minus, Y minus" title="Jog X minus, Y minus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(-135deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+                    <button type="button" class="btn jog-btn" data-jog="Y-">Y−</button>
+                    <button type="button" class="btn jog-btn diagonal" data-jog="X+,Y-" aria-label="Jog X plus, Y minus" title="Jog X plus, Y minus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(135deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+                </div>
+                <div class="jog-z">
+                    <button type="button" class="btn jog-btn" data-jog="Z+">Z+</button>
+                    <a class="btn jog-btn jog-probe" href="#/probe" title="Probe wizard">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 20h16"/></svg>
+                        Probe
+                    </a>
+                    <button type="button" class="btn jog-btn" data-jog="Z-">Z−</button>
+                </div>
+            </div>
+            <p id="jog-feed-label" class="label" style="margin: 0"></p>
         </section>
         <section class="panel" data-panel="run" aria-label="Run" hidden>
             <div class="card placeholder">Running jobs, the toolpath and overrides are being built.</div>
@@ -188,5 +231,33 @@
             Probe
         </a>
     </nav>
+    <dialog id="set-dialog" class="sheet" aria-labelledby="set-title">
+        <form method="dialog" class="stack">
+            <div class="row">
+                <h2 id="set-title" class="panel-heading grow" style="font-size: 20px">Set or go to</h2>
+                <button type="submit" class="icon-btn" aria-label="Close" title="Close">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <div id="set-axis-seg" class="seg" role="group" aria-label="Axis"></div>
+            <p id="set-current" class="label" style="margin: 0"></p>
+            <div class="card card-padded calc-display" aria-live="polite">
+                <span id="calc-stack" class="label mono"></span>
+                <span id="calc-entry" class="mono calc-entry"></span>
+            </div>
+            <div class="keypad" role="group" aria-label="Keypad">
+                <button type="button" class="key" data-key="7">7</button><button type="button" class="key" data-key="8">8</button><button type="button" class="key" data-key="9">9</button><button type="button" class="key fn" data-key="/" aria-label="Divide">÷</button>
+                <button type="button" class="key" data-key="4">4</button><button type="button" class="key" data-key="5">5</button><button type="button" class="key" data-key="6">6</button><button type="button" class="key fn" data-key="*" aria-label="Multiply">×</button>
+                <button type="button" class="key" data-key="1">1</button><button type="button" class="key" data-key="2">2</button><button type="button" class="key" data-key="3">3</button><button type="button" class="key fn" data-key="-" aria-label="Subtract">−</button>
+                <button type="button" class="key" data-key="sign" aria-label="Change sign">±</button><button type="button" class="key" data-key="0">0</button><button type="button" class="key" data-key=".">.</button><button type="button" class="key fn" data-key="+" aria-label="Add">+</button>
+                <button type="button" class="key fn" data-key="clear">Clear</button><button type="button" class="key fn" data-key="back" aria-label="Backspace">⌫</button><button type="button" class="key fn" data-key="swap">Swap</button><button type="button" class="key fn" data-key="enter" style="color: var(--accent)">Enter</button>
+            </div>
+            <div class="row">
+                <button id="set-here" type="button" class="btn primary large grow">Set here</button>
+                <button id="go-to" type="button" class="btn large grow">Go to</button>
+            </div>
+            <p class="label" style="margin: 0">RPN, as in the v2 tablet: 25.4 Enter 2 ÷ gives 12.7. Set here changes the work offset only; Go to moves the machine.</p>
+        </form>
+    </dialog>
 </body>
 </html>

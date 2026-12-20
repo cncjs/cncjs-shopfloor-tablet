@@ -424,6 +424,10 @@ label.list-item > span.keep {
     cursor: pointer;
 }
 
+.btn > svg {
+    flex-shrink: 0;
+}
+
 .btn.primary {
     background: var(--accent);
     border-color: var(--accent);
@@ -548,4 +552,160 @@ input[type="checkbox"] {
 .toggle[aria-checked="true"]::after {
     left: 23px;
     background: var(--accent-text);
+}
+
+/* ---------- Jog panel ---------- */
+
+.invisible {
+    visibility: hidden;
+}
+
+.dro {
+    padding: 4px 12px;
+}
+
+.dro-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 62px;
+    border-top: 1px solid var(--border);
+}
+
+.dro-row:first-child {
+    border-top: 0;
+}
+
+.dro-axis {
+    width: 22px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* The position is a button: tap it to set it or go to it. */
+.dro-value {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dro-value:disabled {
+    cursor: default;
+}
+
+.dro-work {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.dro-machine {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.jog-pad {
+    display: flex;
+    gap: 8px;
+}
+
+.jog-grid {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.jog-z {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 84px;
+}
+
+.jog-btn {
+    height: 64px;
+    padding: 0;
+    font-size: 17px;
+}
+
+.jog-probe {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+}
+
+[data-layout="tablet"] .jog-btn {
+    height: 60px;
+}
+
+.seg.mono > button {
+    font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* ---------- Bottom sheet / dialog ---------- */
+
+dialog.sheet {
+    width: min(440px, 100vw);
+    max-height: 100dvh;
+    margin: auto auto 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    background: var(--bg);
+    color: var(--text);
+}
+
+[data-layout="tablet"] dialog.sheet {
+    margin: auto;
+    border-radius: 16px;
+}
+
+dialog.sheet::backdrop {
+    background: rgba(0, 0, 0, .45);
+}
+
+.calc-display {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    min-height: 72px;
+}
+
+.calc-entry {
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.keypad {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.key {
+    min-height: 52px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 20px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.key.fn {
+    background: var(--surface-2);
+    font-family: inherit;
+    font-size: 15px;
 }

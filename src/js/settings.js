@@ -19,7 +19,16 @@ export const DEFAULT_SETTINGS = Object.freeze({
     baudrate: 115200,
     controllerType: 'Grbl',
     // Keep the page in full screen; re-entered on the next tap after the system leaves it.
-    fullscreen: false
+    fullscreen: false,
+    // Jogging. Step sizes in the controller's units; feeds in mm/min.
+    metricSteps: [0.01, 0.1, 1, 10],
+    imperialSteps: [0.001, 0.01, 0.1, 1],
+    metricStep: 1,
+    imperialStep: 0.1,
+    jogFeedXY: 1000,
+    jogFeedZ: 300,
+    // Diagonal jog buttons move two axes at once; off by default, as in v2.
+    jogDiagonals: false
 });
 
 /**

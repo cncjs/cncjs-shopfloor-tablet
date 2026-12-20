@@ -92,3 +92,11 @@ test('step lists are parsed, sorted and cleaned', () => {
     assert.deepEqual(parseSteps('1, 1, x, -2, 0'), [1]);
     assert.deepEqual(parseSteps(''), []);
 });
+
+test('jog buttons and axes are read from the panel', async () => {
+    const { parseJog, machineAxes } = await import('../src/js/views/jog-panel.js');
+    assert.deepEqual(parseJog('X-,Y+', 1), { X: -1, Y: 1 });
+    assert.deepEqual(parseJog('Z+', 0.1), { Z: 0.1 });
+    assert.deepEqual(machineAxes({ mpos: { x: 0, y: 0, z: 0 } }), ['X', 'Y', 'Z']);
+    assert.deepEqual(machineAxes({ mpos: { x: 0, y: 0, z: 0, a: 90 } }), ['X', 'Y', 'Z', 'A']);
+});

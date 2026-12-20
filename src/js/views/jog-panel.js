@@ -1,0 +1,364 @@
+/*
+ * Jog panel: work offset, position readout, Zero / Home / Go to X0 Y0, step
+ * sizes, the jog pad, and the set-position dialog with the RPN keypad.
+ *
+ * Everything that moves the machine or changes offsets is disabled while a
+ * job runs or is paused, and while the machine is busy or in alarm; the
+ * panel says why (see jogAvailability in jog.js).
+ */
+
+import { $, $$, el } from '../dom.js';
+import {
+    WORK_OFFSETS, MM_PER_INCH, displayUnits, toDisplayUnits, formatPosition, jogAvailability, jogCommands,
+    canCancelJog, setWorkPositionCommand, gotoCommands
+} from '../jog.js';
+import { calculatorWith, currentValue, press } from '../rpn.js';
+
+const AXES = ['X', 'Y', 'Z', 'A', 'B', 'C'];
+
+/**
+ * @brief Lists the axes the machine reports, X, Y and Z always.
+ * @param machine - the machine slice of the model
+ * @return axis letters, e.g. ['X', 'Y', 'Z', 'A']
+ */
+export function machineAxes(machine) {
+    return AXES.filter((axis, i) => i < 3 || machine.mpos?.[axis.toLowerCase()] !== undefined);
+}
+
+/**
+ * @brief Reads a jog button's move, e.g. 'X-,Y+' with step 1 gives { X: -1, Y: 1 }.
+ * @param spec - the button's data-jog value
+ * @param step - the step size in display units
+ * @return distances per axis
+ */
+export function parseJog(spec, step) {
+    const move = {};
+    for (const part of String(spec).split(',')) {
+        const match = /^([XYZABC])([+-])$/.exec(part.trim());
+        if (match) {
+            move[match[1]] = match[2] === '-' ? -step : step;
+        }
+    }
+    return move;
+}
+
+/**
+ * @brief Connects the jog panel to the model, connection and settings.
+ * @param options.model - the machine model
+ * @param options.connection - the cncjs connection
+ * @param options.settings - the settings store
+ * @param options.root - the document
+ */
+export function mountJogPanel({ model, connection, settings, root = document }) {
+    const wcsSeg = $('#wcs-seg', root);
+    const dro = $('#dro', root);
+    const lockBanner = $('#jog-lock', root);
+    const lockText = $('#jog-lock-text', root);
+    const homeButton = $('#home-button', root);
+    const zeroXY = $('#zero-xy', root);
+    const zeroAll = $('#zero-all', root);
+    const gotoXY0 = $('#goto-xy0', root);
+    const stepSeg = $('#step-seg', root);
+    const unitsLabel = $('#units-label', root);
+    const cancelButton = $('#jog-cancel', root);
+    const feedLabel = $('#jog-feed-label', root);
+    const jogButtons = $$('[data-jog]', root);
+    const diagonalButtons = $$('.jog-btn.diagonal', root);
+
+    const dialog = $('#set-dialog', root);
+    const axisSeg = $('#set-axis-seg', root);
+    const currentText = $('#set-current', root);
+    const calcStack = $('#calc-stack', root);
+    const calcEntry = $('#calc-entry', root);
+    const setHereButton = $('#set-here', root);
+    const goToButton = $('#go-to', root);
+
+    let droAxes = '';
+    let droCells = {};
+    let dialogAxis = 'X';
+    let calc = calculatorWith(0);
+
+    /**
+     * @brief Collects what the panel needs from the model and settings.
+     * @return { machine, units, wcs, type, availability }
+     */
+    function current() {
+        const { machine, connection: conn, workflow } = model.get();
+        return {
+            machine,
+            units: displayUnits(machine.modal),
+            wcs: machine.modal?.wcs || 'G54',
+            type: conn.controllerType || machine.type,
+            availability: jogAvailability({ workflow: workflow.state, activeState: machine.activeState, connected: conn.status === 'open' })
+        };
+    }
+
+    /**
+     * @brief Returns the current work position of an axis in display units.
+     * @param axis - axis letter
+     * @return the value
+     */
+    function workPosition(axis) {
+        const { machine, units } = current();
+        return toDisplayUnits(machine.wpos?.[axis.toLowerCase()] ?? 0, units);
+    }
+
+    /**
+     * @brief Returns the selected step size for the current units.
+     * @return the step in display units
+     */
+    function currentStep() {
+        const s = settings.get();
+        return current().units === 'in' ? s.imperialStep : s.metricStep;
+    }
+
+    /**
+     * @brief Sends G-code if the action is still allowed (the state may have changed since the button was drawn).
+     * @param allowed - which permission the action needs: 'canJog', 'canSet' or 'canHome'
+     * @param lines - one line or several
+     */
+    function send(allowed, lines) {
+        if (current().availability[allowed]) {
+            connection.gcode(lines);
+        }
+    }
+
+    // ---------- Work offset ----------
+
+    /**
+     * @brief Rebuilds the work offset buttons; hidden for Marlin, which has none.
+     */
+    function renderWcs() {
+        const { wcs, type, availability } = current();
+        wcsSeg.parentElement.hidden = type === 'Marlin';
+        wcsSeg.replaceChildren(...WORK_OFFSETS.map((name) => el('button', {
+            type: 'button',
+            'aria-pressed': name === wcs ? 'true' : 'false',
+            disabled: !availability.canSet && name !== wcs,
+            onclick: () => send('canSet', name)
+        }, name)));
+    }
+
+    // ---------- Position readout ----------
+
+    /**
+     * @brief Builds the readout rows when the set of axes changes.
+     * @param axes - axis letters to show
+     */
+    function buildDro(axes) {
+        droCells = {};
+        dro.replaceChildren(...axes.map((axis) => {
+            const work = el('span', { class: 'mono dro-work' });
+            const machinePos = el('span', { class: 'mono dro-machine' });
+            const valueButton = el('button', {
+                type: 'button',
+                class: 'dro-value',
+                'aria-label': `Set or go to ${axis}`,
+                title: `Set ${axis} or move to a ${axis} position`,
+                onclick: () => openDialog(axis)
+            }, work, machinePos);
+            const zeroButton = el('button', {
+                type: 'button',
+                class: 'btn',
+                title: `Set the ${axis} work position to 0 here`,
+                onclick: () => send('canSet', setWorkPositionCommand(current().type, current().wcs, { [axis]: 0 }))
+            }, 'Zero');
+            droCells[axis] = { work, machinePos, valueButton, zeroButton };
+            return el('div', { class: 'dro-row' }, el('span', { class: 'dro-axis' }, axis), valueButton, zeroButton);
+        }));
+    }
+
+    /**
+     * @brief Updates the readout values.
+     */
+    function renderDro() {
+        const { machine, units, availability } = current();
+        const axes = machineAxes(machine);
+        if (axes.join() !== droAxes) {
+            droAxes = axes.join();
+            buildDro(axes);
+        }
+        for (const axis of axes) {
+            const key = axis.toLowerCase();
+            const cells = droCells[axis];
+            cells.work.textContent = formatPosition(toDisplayUnits(machine.wpos?.[key] ?? 0, units), units);
+            cells.machinePos.textContent = machine.hasWorkPosition
+                ? `MPos ${formatPosition(toDisplayUnits(machine.mpos?.[key] ?? 0, units), units)}`
+                : 'Position';
+            cells.valueButton.disabled = !availability.canSet && !availability.canJog;
+            cells.zeroButton.disabled = !availability.canSet;
+        }
+    }
+
+    // ---------- Steps, buttons, lock ----------
+
+    /**
+     * @brief Rebuilds the step buttons for the current units.
+     */
+    function renderSteps() {
+        const { units } = current();
+        const s = settings.get();
+        const steps = units === 'in' ? s.imperialSteps : s.metricSteps;
+        const step = currentStep();
+        unitsLabel.textContent = units;
+        stepSeg.replaceChildren(...steps.map((value) => el('button', {
+            type: 'button',
+            'aria-pressed': value === step ? 'true' : 'false',
+            onclick: () => settings.update(units === 'in' ? { imperialStep: value } : { metricStep: value })
+        }, String(value))));
+        const feedUnits = units === 'in' ? 'in/min' : 'mm/min';
+        const feed = (mm) => (units === 'in' ? Math.round((mm / MM_PER_INCH) * 10) / 10 : mm);
+        feedLabel.textContent = `Tap a position to set it or go to it. Jog feed ${feed(s.jogFeedXY)} ${feedUnits}, Z ${feed(s.jogFeedZ)} ${feedUnits}.`;
+        for (const button of diagonalButtons) {
+            button.classList.toggle('invisible', !s.jogDiagonals);
+        }
+    }
+
+    /**
+     * @brief Enables or disables the controls and shows why they are locked.
+     */
+    function renderAvailability() {
+        const { availability, type } = current();
+        lockBanner.hidden = !availability.reason;
+        lockText.textContent = availability.reason;
+        for (const button of jogButtons) {
+            button.disabled = !availability.canJog;
+        }
+        cancelButton.classList.toggle('invisible', !canCancelJog(type));
+        cancelButton.disabled = !availability.canJog;
+        homeButton.disabled = !availability.canHome;
+        zeroXY.disabled = !availability.canSet;
+        zeroAll.disabled = !availability.canSet;
+        gotoXY0.disabled = !availability.canSet;
+        setHereButton.disabled = !availability.canSet;
+        goToButton.disabled = !availability.canSet;
+    }
+
+    for (const button of jogButtons) {
+        button.addEventListener('click', () => {
+            const { type, units } = current();
+            const move = parseJog(button.dataset.jog, currentStep());
+            const s = settings.get();
+            const feedMm = 'Z' in move ? s.jogFeedZ : s.jogFeedXY;
+            send('canJog', jogCommands(type, move, { units, feedMm }));
+        });
+    }
+
+    cancelButton.addEventListener('click', () => {
+        // Jogs waiting in the cncjs feeder would start after the cancel, so stop the feeder
+        // first; the short wait lets that reach the server before the cancel byte.
+        connection.command('feeder:stop');
+        setTimeout(() => connection.command('jogCancel'), 50);
+    });
+    homeButton.addEventListener('click', () => {
+        if (current().availability.canHome) {
+            connection.command('homing');
+        }
+    });
+    zeroXY.addEventListener('click', () => send('canSet', setWorkPositionCommand(current().type, current().wcs, { X: 0, Y: 0 })));
+    zeroAll.addEventListener('click', () => {
+        const values = Object.fromEntries(machineAxes(current().machine).map((axis) => [axis, 0]));
+        send('canSet', setWorkPositionCommand(current().type, current().wcs, values));
+    });
+    gotoXY0.addEventListener('click', () => send('canSet', gotoCommands({ X: 0, Y: 0 })));
+
+    // ---------- Set-position dialog ----------
+
+    /**
+     * @brief Opens the dialog for an axis, starting from its current work position.
+     * @param axis - axis letter
+     */
+    function openDialog(axis) {
+        dialogAxis = axis;
+        const { units } = current();
+        calc = calculatorWith(Number(workPosition(axis).toFixed(units === 'in' ? 4 : 3)));
+        renderDialog();
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+    }
+
+    /**
+     * @brief Updates the dialog: axis buttons, current position, calculator and action labels.
+     */
+    function renderDialog() {
+        const { units } = current();
+        axisSeg.replaceChildren(...machineAxes(current().machine).map((axis) => el('button', {
+            type: 'button',
+            'aria-pressed': axis === dialogAxis ? 'true' : 'false',
+            onclick: () => openDialog(axis)
+        }, axis)));
+        currentText.textContent = `Current ${dialogAxis}: ${formatPosition(workPosition(dialogAxis), units)} ${units} · ${current().wcs}`;
+        // The line above shows the value below the one displayed: the top of the stack while typing,
+        // otherwise the second value on the stack.
+        const below = calc.entry !== '' ? calc.stack[calc.stack.length - 1] : calc.stack[calc.stack.length - 2];
+        calcStack.textContent = below !== undefined ? `y  ${below}` : '';
+        const value = currentValue(calc);
+        calcEntry.textContent = calc.entry !== '' ? calc.entry : (Number.isFinite(value) ? String(value) : '0');
+        setHereButton.textContent = `Set ${dialogAxis} here`;
+        goToButton.textContent = `Go to ${dialogAxis}`;
+        renderAvailability();
+    }
+
+    for (const key of $$('[data-key]', dialog)) {
+        key.addEventListener('click', () => {
+            calc = press(calc, key.dataset.key);
+            renderDialog();
+        });
+    }
+
+    /**
+     * @brief Returns the calculator's value if it is a usable number.
+     * @return the number, or null
+     */
+    function dialogValue() {
+        const value = currentValue(calc);
+        return Number.isFinite(value) ? value : null;
+    }
+
+    setHereButton.addEventListener('click', () => {
+        const value = dialogValue();
+        if (value !== null) {
+            send('canSet', setWorkPositionCommand(current().type, current().wcs, { [dialogAxis]: value }));
+            dialog.close();
+        }
+    });
+    goToButton.addEventListener('click', () => {
+        const value = dialogValue();
+        if (value !== null) {
+            send('canSet', gotoCommands({ [dialogAxis]: value }));
+            dialog.close();
+        }
+    });
+
+    // ---------- Wiring ----------
+
+    model.subscribe(['machine'], () => {
+        renderDro();
+        renderWcs();
+        renderAvailability();
+        if (dialog.open) {
+            currentText.textContent = `Current ${dialogAxis}: ${formatPosition(workPosition(dialogAxis), current().units)} ${current().units} · ${current().wcs}`;
+        }
+    });
+    model.subscribe(['workflow', 'connection'], () => {
+        renderDro();
+        renderWcs();
+        renderAvailability();
+    });
+    settings.subscribe(renderSteps);
+    // Step sizes depend on the units, which come from the machine's modal state.
+    let lastUnits = '';
+    model.subscribe(['machine'], () => {
+        const { units } = current();
+        if (units !== lastUnits) {
+            lastUnits = units;
+            renderSteps();
+        }
+    });
+
+    renderDro();
+    renderWcs();
+    renderSteps();
+    renderAvailability();
+}
