@@ -206,6 +206,19 @@ select {
     color: var(--accent);
 }
 
+/* A phone on its side has little height: icon and label side by side. */
+@media (orientation: landscape) {
+    [data-layout="phone"] .tabbar {
+        height: 48px;
+    }
+
+    [data-layout="phone"] .tabbar a {
+        flex-direction: row;
+        gap: 8px;
+        font-size: 13px;
+    }
+}
+
 /* ---------- Panels ---------- */
 
 .panels {
@@ -676,6 +689,111 @@ input[type="checkbox"] {
 
 [data-layout="tablet"] .jog-btn {
     height: 60px;
+}
+
+/* ---------- Jog panel on a phone ----------
+ *
+ * Portrait: the position readout takes the height the jog pad leaves over,
+ * and its digits grow with it. jog-panel.js measures the card and sets
+ * --dro-row (height of one axis row) and --axes; the width limit uses
+ * container query units.
+ * Landscape: offsets and readout on the left; steps, jog pad, Home, X0 Y0
+ * and the Zero buttons on the right; both sides fill the height.
+ */
+
+[data-layout="phone"] .jog-panel {
+    min-height: 100%;
+}
+
+[data-layout="phone"] .dro {
+    display: flex;
+    /* Grow from the minimum, not from the content: larger digits must not make the card taller. */
+    flex: 1 0 0;
+    flex-direction: column;
+    container-type: inline-size;
+    min-height: calc(var(--axes, 3) * 62px + 8px);
+}
+
+[data-layout="phone"] .dro-row {
+    flex: 1;
+}
+
+[data-layout="phone"] .dro-axis {
+    width: auto;
+    min-width: 22px;
+    font-size: clamp(20px, calc(var(--dro-row, 62px) * 0.24), 40px);
+}
+
+/*
+ * As large as the row allows: limited by the row height (work and machine
+ * position stacked) and by the width left between the axis letter and the
+ * Zero button (about 110px), which must hold nine characters such as
+ * "-1234.567" (0.6em each in the mono font).
+ */
+[data-layout="phone"] .dro-value {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+[data-layout="phone"] .dro-work {
+    font-size: clamp(20px, min(calc(var(--dro-row, 62px) * 0.56), calc((100cqw - 110px) / 5.4)), 140px);
+}
+
+[data-layout="phone"] .dro-machine {
+    font-size: clamp(11px, calc(var(--dro-row, 62px) * 0.13), 20px);
+}
+
+@media (orientation: landscape) {
+    [data-layout="phone"] .jog-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "offset steps"
+            "lock   pad"
+            "dro    pad"
+            "dro    actions";
+        column-gap: 16px;
+        row-gap: 8px;
+    }
+
+    [data-layout="phone"] .jog-offset { grid-area: offset; }
+    [data-layout="phone"] .dro { grid-area: dro; min-height: calc(var(--axes, 3) * 40px + 8px); }
+    [data-layout="phone"] #jog-lock { grid-area: lock; }
+    [data-layout="phone"] .jog-actions { grid-area: actions; }
+    [data-layout="phone"] .jog-steps { grid-area: steps; }
+
+    [data-layout="phone"] .dro-row {
+        min-height: 40px;
+    }
+
+
+    [data-layout="phone"] .jog-pad {
+        grid-area: pad;
+        min-height: 0;
+    }
+
+    [data-layout="phone"] .jog-grid {
+        grid-auto-rows: minmax(40px, 1fr);
+    }
+
+    [data-layout="phone"] .jog-z > *,
+    [data-layout="phone"] .jog-btn {
+        flex: 1;
+        height: auto;
+        min-height: 40px;
+    }
+
+    /* The buttons say what they are; the labels would squeeze the offsets and steps. */
+    [data-layout="phone"] .jog-offset > .label,
+    [data-layout="phone"] .jog-steps > .label {
+        display: none;
+    }
+
+    /* No room for the feed note; the feeds are in Settings. */
+    [data-layout="phone"] #jog-feed-label {
+        display: none;
+    }
 }
 
 .seg.mono > button {

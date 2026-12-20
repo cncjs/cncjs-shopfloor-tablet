@@ -235,11 +235,29 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     // ---------- Position readout ----------
 
     /**
+     * @brief Tells app.css how tall one readout row is, so the digits can grow with the card.
+     * (Container query height units do not work here: the card's height comes from flex layout.)
+     */
+    function measureDro() {
+        const rows = Number(dro.style.getPropertyValue('--axes')) || 1;
+        const height = dro.clientHeight;
+        if (height > 0) {
+            dro.style.setProperty('--dro-row', `${Math.floor(height / rows)}px`);
+        }
+    }
+    if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(measureDro).observe(dro);
+    }
+
+    /**
      * @brief Builds the readout rows when the set of axes changes.
      * @param axes - axis letters to show
      */
     function buildDro(axes) {
         droCells = {};
+        // app.css sizes the rows and digits from the number of axes.
+        dro.style.setProperty('--axes', String(Math.max(axes.length, 1)));
+        measureDro();
         dro.replaceChildren(...axes.map((axis) => {
             const work = el('span', { class: 'mono dro-work' });
             const machinePos = el('span', { class: 'mono dro-machine' });

@@ -111,13 +111,13 @@
         </section>
 
         <section class="panel jog-panel" data-panel="jog" aria-label="Jog" hidden>
-            <div class="row">
+            <div class="row jog-offset">
                 <span class="label" style="width: 52px">Offset</span>
                 <div id="wcs-seg" class="seg grow" role="group" aria-label="Work offset"></div>
             </div>
             <section id="dro" class="card dro" aria-label="Work position"></section>
             <div id="jog-lock" class="banner warn" role="status" hidden><span id="jog-lock-text" class="grow"></span></div>
-            <div class="action-row">
+            <div class="action-row jog-actions">
                 <div class="action-group">
                     <button id="home-button" type="button" class="btn grow" title="Run the homing cycle">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>
@@ -130,7 +130,7 @@
                     <button id="zero-all" type="button" class="btn grow" title="Set every axis of the work position to 0 here">Zero all</button>
                 </div>
             </div>
-            <div class="row">
+            <div class="row jog-steps">
                 <span class="label" style="width: 52px">Step</span>
                 <div id="step-seg" class="seg grow mono" role="group" aria-label="Jog step"></div>
                 <div id="units-seg" class="seg" role="group" aria-label="Units"></div>

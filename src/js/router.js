@@ -14,7 +14,8 @@
 
 export const PHONE_TABS = ['jog', 'run', 'mdi', 'files', 'probe', 'settings', 'connect'];
 export const TABLET_TABS = ['machine', 'mdi', 'files', 'probe', 'settings', 'connect'];
-export const TABLET_QUERY = '(min-width: 900px) and (orientation: landscape)';
+// The height limit keeps large phones on their side (e.g. 932 x 430) in the phone layout.
+export const TABLET_QUERY = '(min-width: 900px) and (min-height: 520px) and (orientation: landscape)';
 
 /**
  * @brief Maps a requested tab to a tab that exists in the layout.
