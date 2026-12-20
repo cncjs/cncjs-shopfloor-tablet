@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    displayUnits, toDisplayUnits, formatPosition, gcodeNumber, jogAvailability, jogCommands,
+    canCancelJog, setWorkPositionCommand, gotoCommands, parseSteps
+} from '../src/js/jog.js';
+
+test('display units follow the modal units', () => {
+    assert.equal(displayUnits({ units: 'G20' }), 'in');
+    assert.equal(displayUnits({ units: 'G21' }), 'mm');
+    assert.equal(displayUnits({}), 'mm');
+    assert.equal(toDisplayUnits(25.4, 'in'), 1);
+    assert.equal(toDisplayUnits(25.4, 'mm'), 25.4);
+});
+
+test('positions are formatted with fixed decimals and a real minus sign', () => {
+    assert.equal(formatPosition(12.5, 'mm'), '12.500');
+    assert.equal(formatPosition(-137.5, 'mm'), '\u2212137.500');
+    assert.equal(formatPosition(-0.0001, 'mm'), '0.000', 'no negative zero');
+    assert.equal(formatPosition(1, 'in'), '1.0000');
+    assert.equal(formatPosition(NaN, 'mm'), '0.000');
+});
+
+test('G-code numbers have no exponent or trailing zeros', () => {
+    assert.equal(gcodeNumber(12.7), '12.7');
+    assert.equal(gcodeNumber(0.001 * 25.4), '0.0254');
+    assert.equal(gcodeNumber(-0), '0');
+    assert.equal(gcodeNumber(1e-7), '0');
+});
+
+test('jogging is allowed only when idle or already jogging, and never during a job', () => {
+    const idle = jogAvailability({ workflow: 'idle', activeState: 'Idle', connected: true });
+    assert.deepEqual(idle, { canJog: true, canSet: true, canHome: true, reason: '' });
+
+    const running = jogAvailability({ workflow: 'running', activeState: 'Run', connected: true });
+    assert.equal(running.canJog, false);
+    assert.match(running.reason, /job runs/);
+
+    const paused = jogAvailability({ workflow: 'paused', activeState: 'Idle', connected: true });
+    assert.equal(paused.canJog, false, 'paused jobs lock even when the machine is idle');
+    assert.equal(paused.canSet, false);
+
+    const alarm = jogAvailability({ workflow: 'idle', activeState: 'Alarm', connected: true });
+    assert.deepEqual([alarm.canJog, alarm.canSet, alarm.canHome], [false, false, true]);
+
+    const jogging = jogAvailability({ workflow: 'idle', activeState: 'Jog', connected: true });
+    assert.deepEqual([jogging.canJog, jogging.canSet], [true, false]);
+
+    const mdiMove = jogAvailability({ workflow: 'idle', activeState: 'Run', connected: true });
+    assert.equal(mdiMove.canJog, false);
+
+    const marlin = jogAvailability({ workflow: 'idle', activeState: '', connected: true });
+    assert.equal(marlin.canJog, true, 'Marlin reports no state');
+
+    assert.equal(jogAvailability({ workflow: 'idle', activeState: 'Idle', connected: false }).canJog, false);
+});
+
+test('Grbl jogs with $J= in millimeters', () => {
+    assert.deepEqual(jogCommands('Grbl', { X: 1 }, { units: 'mm', feedMm: 1000 }), ['$J=G91 G21 X1 F1000']);
+    assert.deepEqual(jogCommands('Grbl', { X: -0.1, Y: 0.1 }, { units: 'mm', feedMm: 1000 }), ['$J=G91 G21 X-0.1 Y0.1 F1000']);
+    assert.deepEqual(jogCommands('Grbl', { Z: 0.01 }, { units: 'in', feedMm: 300 }), ['$J=G91 G21 Z0.254 F300'], 'inch steps are converted');
+});
+
+test('other controllers jog with a relative G1 in their own units', () => {
+    assert.deepEqual(jogCommands('Marlin', { X: 10 }, { units: 'mm', feedMm: 1000 }), ['G91', 'G1 X10 F1000', 'G90']);
+    assert.deepEqual(jogCommands('TinyG', { Y: 0.1 }, { units: 'in', feedMm: 254 }), ['G91', 'G1 Y0.1 F10', 'G90']);
+    assert.deepEqual(jogCommands('Grbl', { X: 0 }, { units: 'mm', feedMm: 1000 }), [], 'nothing to move');
+});
+
+test('jog cancel exists for Grbl and TinyG only', () => {
+    assert.equal(canCancelJog('Grbl'), true);
+    assert.equal(canCancelJog('TinyG'), true);
+    assert.equal(canCancelJog('Marlin'), false);
+    assert.equal(canCancelJog('Smoothie'), false);
+});
+
+test('setting a work position uses G10 L20 for the active offset, G92 on Marlin', () => {
+    assert.equal(setWorkPositionCommand('Grbl', 'G54', { X: 0 }), 'G10 L20 P1 X0');
+    assert.equal(setWorkPositionCommand('Grbl', 'G56', { X: 0, Y: 0, Z: 0 }), 'G10 L20 P3 X0 Y0 Z0');
+    assert.equal(setWorkPositionCommand('Smoothie', 'G59', { Z: 12.7 }), 'G10 L20 P6 Z12.7');
+    assert.equal(setWorkPositionCommand('Grbl', undefined, { X: 1 }), 'G10 L20 P1 X1', 'defaults to G54');
+    assert.equal(setWorkPositionCommand('Marlin', 'G54', { X: 0 }), 'G92 X0');
+});
+
+test('go to moves absolutely at rapid speed', () => {
+    assert.deepEqual(gotoCommands({ X: 0, Y: 0 }), ['G90', 'G0 X0 Y0']);
+    assert.deepEqual(gotoCommands({ Z: -1.5 }), ['G90', 'G0 Z-1.5']);
+});
+
+test('step lists are parsed, sorted and cleaned', () => {
+    assert.deepEqual(parseSteps('10, 0.1 1 0.01'), [0.01, 0.1, 1, 10]);
+    assert.deepEqual(parseSteps('1, 1, x, -2, 0'), [1]);
+    assert.deepEqual(parseSteps(''), []);
+});
