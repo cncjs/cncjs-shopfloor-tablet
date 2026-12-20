@@ -1,5 +1,6 @@
 /*
- * Header: machine state pill, connection label, and Reset / Unlock during an alarm.
+ * Header: machine state pill, connection label, Reset while connected, and
+ * Unlock during an alarm.
  */
 
 import { $ } from '../dom.js';
@@ -62,10 +63,11 @@ export function describePort(connection) {
 export function mountHeader({ model, connection, root = document }) {
     const pill = $('#state-pill', root);
     const portLabel = $('#port-label', root);
-    const alarmActions = $('#alarm-actions', root);
+    const actions = $('#header-actions', root);
+    const unlockButton = $('#header-unlock', root);
 
-    $('#alarm-reset', root).addEventListener('click', () => connection.command('reset'));
-    $('#alarm-unlock', root).addEventListener('click', () => connection.command('unlock'));
+    $('#header-reset', root).addEventListener('click', () => connection.command('reset'));
+    unlockButton.addEventListener('click', () => connection.command('unlock'));
 
     /**
      * @brief Updates the header from the model.
@@ -76,7 +78,8 @@ export function mountHeader({ model, connection, root = document }) {
         pill.textContent = text;
         pill.className = `pill ${tone}`;
         portLabel.textContent = describePort(conn);
-        alarmActions.hidden = !(conn.status === 'open' && machine.activeState === ACTIVE_STATE.ALARM);
+        actions.hidden = conn.status !== 'open';
+        unlockButton.hidden = machine.activeState !== ACTIVE_STATE.ALARM;
     }
 
     model.subscribe(['server', 'connection', 'machine'], render);
