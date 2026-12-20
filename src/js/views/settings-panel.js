@@ -47,13 +47,13 @@ export function mountSettingsPanel({ model, settings, version, root = document }
      * @brief Shows the current connection.
      */
     function renderConnection() {
-        const conn = model.get().connection;
-        const label = describePort(conn);
+        const { connection: conn, server } = model.get();
+        const label = describePort(conn, server.configuredPorts);
         connectionLabel.textContent = label ? `${label} · ${conn.baudrate}` : 'Not connected';
     }
 
     settings.subscribe(renderColorMode);
-    model.subscribe(['connection'], renderConnection);
+    model.subscribe(['connection', 'server'], renderConnection);
     renderColorMode();
     renderConnection();
 }

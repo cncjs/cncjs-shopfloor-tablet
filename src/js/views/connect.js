@@ -10,6 +10,7 @@
  */
 
 import { $, el } from '../dom.js';
+import { describePortEntry, configuredPortName } from '../ports.js';
 
 export const DEFAULT_BAUDRATES = [250000, 115200, 57600, 38400, 19200, 9600];
 export const CONTROLLER_ORDER = ['Grbl', 'Marlin', 'Smoothie', 'TinyG'];
@@ -98,9 +99,10 @@ export function mountConnectPanel({ model, connection, settings, root = document
         if (!ports.some((p) => p.port === selectedPort)) {
             selectedPort = ports[0]?.port || '';
         }
+        const { configuredPorts } = model.get().server;
         portList.replaceChildren(...ports.map((p) => {
             const checked = p.port === selectedPort;
-            const details = [p.manufacturer, p.inuse ? 'in use' : ''].filter(Boolean).join(' · ');
+            const { primary, secondary, named } = describePortEntry(p, configuredPorts);
             return el('label', { class: checked ? 'list-item selected' : 'list-item' },
                 el('input', {
                     type: 'radio',
@@ -113,8 +115,9 @@ export function mountConnectPanel({ model, connection, settings, root = document
                         renderButton();
                     }
                 }),
-                el('span', { class: 'grow mono' }, p.port),
-                details ? el('span', { class: 'label' }, details) : null
+                el('span', { class: named ? 'grow port-name' : 'grow mono' }, primary),
+                secondary ? el('span', { class: named ? 'label mono' : 'label' }, secondary) : null,
+                p.inuse ? el('span', { class: 'label keep' }, 'in use') : null
             );
         }));
         noPorts.hidden = ports.length > 0;
@@ -158,8 +161,9 @@ export function mountConnectPanel({ model, connection, settings, root = document
         connectButton.hidden = connected;
         connectedCard.hidden = !connected;
         if (connected) {
-            connectedName.textContent = conn.port;
-            connectedDetails.textContent = [conn.controllerType, conn.baudrate].filter(Boolean).join(' · ');
+            const name = configuredPortName(conn.port, model.get().server.configuredPorts);
+            connectedName.textContent = name || conn.port;
+            connectedDetails.textContent = [name ? conn.port : '', conn.controllerType, conn.baudrate].filter(Boolean).join(' · ');
         }
         disconnectButton.disabled = conn.status !== 'open';
 
@@ -198,6 +202,7 @@ export function mountConnectPanel({ model, connection, settings, root = document
         maybeAutoConnect();
     });
     model.subscribe(['server'], () => {
+        renderPorts();
         renderControllers();
         renderBaudrates();
         renderButton();

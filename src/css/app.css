@@ -284,6 +284,33 @@ label.list-item {
     cursor: pointer;
 }
 
+.port-name {
+    font-weight: 600;
+}
+
+/* Long port names, paths and manufacturers shorten with an ellipsis instead of overlapping. */
+label.list-item > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The name or path stays whole where it fits; the detail on the right gives way first. */
+label.list-item > span.grow {
+    flex: 1 0 auto;
+    max-width: 65%;
+}
+
+label.list-item > span:not(.grow) {
+    flex: 0 1 auto;
+}
+
+label.list-item > input,
+label.list-item > span.keep {
+    flex-shrink: 0;
+}
+
 .setting-row {
     display: flex;
     flex-wrap: wrap;

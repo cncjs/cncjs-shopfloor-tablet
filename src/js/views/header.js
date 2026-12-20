@@ -5,6 +5,7 @@
 
 import { $ } from '../dom.js';
 import { ACTIVE_STATE } from '../controller-state.js';
+import { shortPortLabel } from '../ports.js';
 
 /**
  * @brief Works out the text and color of the state pill.
@@ -44,14 +45,14 @@ export function describeStatus(server, connection, machine) {
 /**
  * @brief Builds the connection label shown next to the pill.
  * @param connection - the connection slice of the model
- * @return e.g. 'Grbl · ttyUSB0', or '' when not connected
+ * @param configuredPorts - the ports entry of .cncrc, for port names
+ * @return e.g. 'Grbl · AnoleX 3030 Pro' or 'Grbl · ttyUSB0', or '' when not connected
  */
-export function describePort(connection) {
+export function describePort(connection, configuredPorts = []) {
     if (connection.status !== 'open' && connection.status !== 'restoring') {
         return '';
     }
-    const shortPort = String(connection.port || '').replace(/^\/dev\//, '');
-    return [connection.controllerType, shortPort].filter(Boolean).join(' · ');
+    return [connection.controllerType, shortPortLabel(connection.port, configuredPorts)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -77,7 +78,7 @@ export function mountHeader({ model, connection, root = document }) {
         const { text, tone } = describeStatus(server, conn, machine);
         pill.textContent = text;
         pill.className = `pill ${tone}`;
-        portLabel.textContent = describePort(conn);
+        portLabel.textContent = describePort(conn, server.configuredPorts);
         actions.hidden = conn.status !== 'open';
         unlockButton.hidden = machine.activeState !== ACTIVE_STATE.ALARM;
     }

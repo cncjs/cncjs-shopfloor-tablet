@@ -5,6 +5,7 @@ import { resolveColorMode } from '../src/js/color-mode.js';
 import { loadSettings, createSettings, DEFAULT_SETTINGS, STORAGE_KEY } from '../src/js/settings.js';
 import { baudrateOptions, controllerOptions, autoConnectPort } from '../src/js/views/connect.js';
 import { describeStatus, describePort } from '../src/js/views/header.js';
+import { configuredPortName, describePortEntry, shortPortLabel } from '../src/js/ports.js';
 
 /**
  * @brief Creates an in-memory Storage stand-in.
@@ -104,7 +105,25 @@ test('the status pill reflects server, connection and machine state', () => {
     assert.deepEqual(describeStatus(server, open, { activeState: '' }), { text: 'Connected', tone: 'ok' });
 });
 
-test('the port label shortens the device path', () => {
+test('the port label shortens the device path or uses the configured name', () => {
     assert.equal(describePort({ status: 'open', port: '/dev/ttyUSB0', controllerType: 'Grbl' }), 'Grbl · ttyUSB0');
     assert.equal(describePort({ status: 'closed', port: '/dev/ttyUSB0', controllerType: 'Grbl' }), '');
+    const configured = [{ path: '/dev/ttyUSB0', manufacturer: 'AnoleX 3030 Pro' }];
+    assert.equal(describePort({ status: 'open', port: '/dev/ttyUSB0', controllerType: 'Grbl' }, configured), 'Grbl · AnoleX 3030 Pro');
+});
+
+test('configured port names come first, the path second', () => {
+    const configured = [{ path: '/dev/ttyUSB0', manufacturer: 'AnoleX 3030 Pro' }, { comName: '/dev/ttyS1', name: 'Laser' }];
+    assert.equal(configuredPortName('/dev/ttyUSB0', configured), 'AnoleX 3030 Pro');
+    assert.equal(configuredPortName('/dev/ttyS1', configured), 'Laser');
+    assert.equal(configuredPortName('/dev/ttyAMA0', configured), '');
+    assert.deepEqual(
+        describePortEntry({ port: '/dev/ttyUSB0', manufacturer: 'AnoleX 3030 Pro' }, configured),
+        { primary: 'AnoleX 3030 Pro', secondary: '/dev/ttyUSB0', named: true }
+    );
+    assert.deepEqual(
+        describePortEntry({ port: '/dev/ttyACM0', manufacturer: 'Arduino (www.arduino.cc)' }, configured),
+        { primary: '/dev/ttyACM0', secondary: 'Arduino (www.arduino.cc)', named: false }
+    );
+    assert.equal(shortPortLabel('/dev/ttyACM0', configured), 'ttyACM0');
 });
