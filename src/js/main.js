@@ -69,10 +69,16 @@ async function boot() {
     const connection = new CncConnection({ io: window.io, model });
     mountHeader({ model, connection });
     mountConnectPanel({ model, connection, settings });
-    mountSettingsPanel({ model, connection, settings, version: VERSION });
+    mountSettingsPanel({ model, settings, version: VERSION });
 
+    let previousStatus = model.get().connection.status;
     model.subscribe(['connection'], (conn) => {
         router.setOnline(conn.status === 'open' || conn.status === 'restoring');
+        // After connecting from the connection page, go on to the machine.
+        if (previousStatus === 'opening' && conn.status === 'open' && router.current().tab === 'connect') {
+            window.location.hash = '#/jog';
+        }
+        previousStatus = conn.status;
     });
     model.subscribe(['server'], (server) => {
         if (server.status === 'error' && isAuthError(server.reason)) {

@@ -23,8 +23,10 @@
 </head>
 <body data-layout="phone" data-tab="connect">
     <header class="app-header">
-        <span id="state-pill" class="pill muted" role="status">Connecting</span>
-        <span id="port-label" class="label port-label"></span>
+        <a class="connection-link" href="#/connect" data-tab="connect" title="Connection">
+            <span id="state-pill" class="pill muted" role="status">Connecting</span>
+            <span id="port-label" class="label port-label"></span>
+        </a>
         <nav class="header-tabs" aria-label="Main">
             <a class="header-tab" href="#/machine" data-tab="machine">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
@@ -64,29 +66,38 @@
         <section class="panel connect-panel" data-panel="connect" aria-labelledby="connect-title">
             <div>
                 <h1 id="connect-title" class="panel-heading">Connect to controller</h1>
-                <p class="muted" style="margin: 4px 0 0">Pick the port your machine is on.</p>
+                <p id="connect-subtitle" class="muted" style="margin: 4px 0 0">Pick the port your machine is on.</p>
             </div>
             <div id="lost-banner" class="banner danger" role="alert" hidden>
                 <span class="grow"><strong>Connection to the machine was lost</strong>Check the machine before you reconnect.</span>
                 <button id="reconnect-button" type="button" class="btn primary">Reconnect</button>
             </div>
-            <div class="stack" style="gap: 8px">
+            <div id="connected-card" class="card card-padded stack" hidden>
                 <div class="row">
-                    <h2 class="section-title grow">Port</h2>
-                    <button id="refresh-ports" type="button" class="icon-btn" aria-label="Refresh ports">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>
-                    </button>
+                    <span class="grow"><strong id="connected-name" style="display: block"></strong><span id="connected-details" class="label mono"></span></span>
+                    <button id="disconnect-button" type="button" class="btn danger">Disconnect</button>
                 </div>
-                <div id="port-list" class="card list" role="radiogroup" aria-label="Serial port"></div>
-                <p id="no-ports" class="label" hidden>No serial ports found. Check the USB cable, then refresh.</p>
+                <p class="label" style="margin: 0">Disconnecting closes the port for every device using it, including the full cncjs interface and pendants.</p>
             </div>
-            <div class="stack" style="gap: 8px">
-                <h2 class="section-title">Controller</h2>
-                <div id="controller-seg" class="seg" role="group" aria-label="Controller"></div>
-            </div>
-            <div class="row">
-                <label for="baud-select" class="section-title grow">Baud rate</label>
-                <select id="baud-select" class="field mono" style="width: 150px"></select>
+            <div id="connect-form" class="stack">
+                <div class="stack" style="gap: 8px">
+                    <div class="row">
+                        <h2 class="section-title grow">Port</h2>
+                        <button id="refresh-ports" type="button" class="icon-btn" aria-label="Refresh ports" title="Refresh ports">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>
+                        </button>
+                    </div>
+                    <div id="port-list" class="card list" role="radiogroup" aria-label="Serial port"></div>
+                    <p id="no-ports" class="label" hidden>No serial ports found. Check the USB cable, then refresh.</p>
+                </div>
+                <div class="stack" style="gap: 8px">
+                    <h2 class="section-title">Controller</h2>
+                    <div id="controller-seg" class="seg" role="group" aria-label="Controller"></div>
+                </div>
+                <div class="row">
+                    <label for="baud-select" class="section-title grow">Baud rate</label>
+                    <select id="baud-select" class="field mono" style="width: 150px"></select>
+                </div>
             </div>
             <div class="row card card-padded">
                 <span class="grow"><strong style="display: block">Connect automatically</strong><span class="label">Open this port when the page loads</span></span>
@@ -126,7 +137,7 @@
             <div class="card card-padded">
                 <div class="setting-row">
                     <span class="grow"><span style="display: block">Connection</span><span id="settings-connection" class="label mono"></span></span>
-                    <button id="disconnect-button" type="button" class="btn ghost" hidden>Disconnect</button>
+                    <a class="btn ghost" href="#/connect">Manage</a>
                 </div>
             </div>
             <p class="label">Version <span id="app-version"></span></p>

@@ -7,12 +7,13 @@
  *           the header, where machine shows the jog and run panels side by side
  * A tab of the other layout is mapped, so a link works on both.
  *
- * While no machine is connected, every tab except settings shows the
- * connect panel instead.
+ * The connection page (#/connect) has no tab of its own; it opens from the
+ * header and from settings. While no machine is connected, every tab except
+ * settings shows it instead.
  */
 
-export const PHONE_TABS = ['jog', 'run', 'mdi', 'files', 'probe', 'settings'];
-export const TABLET_TABS = ['machine', 'mdi', 'files', 'probe', 'settings'];
+export const PHONE_TABS = ['jog', 'run', 'mdi', 'files', 'probe', 'settings', 'connect'];
+export const TABLET_TABS = ['machine', 'mdi', 'files', 'probe', 'settings', 'connect'];
 export const TABLET_QUERY = '(min-width: 900px) and (orientation: landscape)';
 
 /**
@@ -42,7 +43,7 @@ export function resolveTab(requested, layout) {
  * @return panel names
  */
 export function panelsForTab(tab, layout, online) {
-    if (!online && tab !== 'settings') {
+    if (tab === 'connect' || (!online && tab !== 'settings')) {
         return ['connect'];
     }
     if (layout === 'tablet' && tab === 'machine') {

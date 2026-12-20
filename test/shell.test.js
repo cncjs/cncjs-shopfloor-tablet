@@ -35,6 +35,13 @@ test('the machine tab shows jog and run on a tablet, and offline shows connect',
     assert.deepEqual(panelsForTab('settings', 'tablet', false), ['settings']);
 });
 
+test('the connection page can be opened while connected', () => {
+    assert.equal(resolveTab('connect', 'phone'), 'connect');
+    assert.equal(resolveTab('connect', 'tablet'), 'connect');
+    assert.deepEqual(panelsForTab('connect', 'phone', true), ['connect']);
+    assert.deepEqual(panelsForTab('connect', 'tablet', false), ['connect']);
+});
+
 test('the tab is read from the hash', () => {
     assert.equal(tabFromHash('#/files'), 'files');
     assert.equal(tabFromHash('#run'), 'run');
