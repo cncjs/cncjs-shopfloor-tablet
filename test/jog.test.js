@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    displayUnits, toDisplayUnits, formatPosition, gcodeNumber, jogAvailability, jogCommands,
+    displayUnits, unitsCommand, toDisplayUnits, formatPosition, gcodeNumber, jogAvailability, jogCommands,
     canCancelJog, setWorkPositionCommand, gotoCommands, parseSteps
 } from '../src/js/jog.js';
 
@@ -99,4 +99,9 @@ test('jog buttons and axes are read from the panel', async () => {
     assert.deepEqual(parseJog('Z+', 0.1), { Z: 0.1 });
     assert.deepEqual(machineAxes({ mpos: { x: 0, y: 0, z: 0 } }), ['X', 'Y', 'Z']);
     assert.deepEqual(machineAxes({ mpos: { x: 0, y: 0, z: 0, a: 90 } }), ['X', 'Y', 'Z', 'A']);
+});
+
+test('unitsCommand switches the controller with G20 or G21', () => {
+    assert.equal(unitsCommand('in'), 'G20');
+    assert.equal(unitsCommand('mm'), 'G21');
 });

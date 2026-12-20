@@ -1,6 +1,7 @@
 /*
  * Jog panel: work offset, position readout, Zero / Home / Go to X0 Y0, step
- * sizes, the jog pad, and the set-position dialog with the RPN keypad.
+ * sizes, the mm / in switch, the jog pad, and the set-position dialog with
+ * the RPN keypad.
  *
  * Everything that moves the machine or changes offsets is disabled while a
  * job runs or is paused, and while the machine is busy or in alarm; the
@@ -9,7 +10,7 @@
 
 import { $, $$, el } from '../dom.js';
 import {
-    WORK_OFFSETS, MM_PER_INCH, displayUnits, toDisplayUnits, formatPosition, jogAvailability, jogCommands,
+    WORK_OFFSETS, MM_PER_INCH, displayUnits, unitsCommand, toDisplayUnits, formatPosition, jogAvailability, jogCommands,
     canCancelJog, setWorkPositionCommand, gotoCommands
 } from '../jog.js';
 import { calculatorWith, currentValue, press } from '../rpn.js';
@@ -59,7 +60,7 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
     const zeroAll = $('#zero-all', root);
     const gotoXY0 = $('#goto-xy0', root);
     const stepSeg = $('#step-seg', root);
-    const unitsLabel = $('#units-label', root);
+    const unitsSeg = $('#units-seg', root);
     const cancelButton = $('#jog-cancel', root);
     const feedLabel = $('#jog-feed-label', root);
     const jogButtons = $$('[data-jog]', root);
@@ -200,7 +201,6 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
         const s = settings.get();
         const steps = units === 'in' ? s.imperialSteps : s.metricSteps;
         const step = currentStep();
-        unitsLabel.textContent = units;
         stepSeg.replaceChildren(...steps.map((value) => el('button', {
             type: 'button',
             'aria-pressed': value === step ? 'true' : 'false',
@@ -212,6 +212,25 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
         for (const button of diagonalButtons) {
             button.classList.toggle('invisible', !s.jogDiagonals);
         }
+    }
+
+    /**
+     * @brief Rebuilds the mm / in switch. Switching sends G21 or G20 to the controller,
+     * so it is allowed only when offsets may be changed too (idle, no job).
+     */
+    function renderUnits() {
+        const { units, availability } = current();
+        unitsSeg.replaceChildren(...[['mm', 'Millimeters (G21)'], ['in', 'Inches (G20)']].map(([value, title]) => el('button', {
+            type: 'button',
+            title: value === units ? `The controller works in ${title.toLowerCase()}` : `Switch the controller to ${title.toLowerCase()}`,
+            'aria-pressed': value === units ? 'true' : 'false',
+            disabled: value !== units && !availability.canSet,
+            onclick: () => {
+                if (value !== current().units) {
+                    send('canSet', unitsCommand(value));
+                }
+            }
+        }, value)));
     }
 
     /**
@@ -232,6 +251,7 @@ export function mountJogPanel({ model, connection, settings, root = document }) 
         gotoXY0.disabled = !availability.canSet;
         setHereButton.disabled = !availability.canSet;
         goToButton.disabled = !availability.canSet;
+        renderUnits();
     }
 
     for (const button of jogButtons) {

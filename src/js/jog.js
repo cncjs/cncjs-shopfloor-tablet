@@ -27,6 +27,19 @@ export function displayUnits(modal = {}) {
 }
 
 /**
+ * @brief Builds the G-code that switches the controller's units.
+ *
+ * This changes the controller's modal state, not only the display: later
+ * MDI commands and programs without their own G20/G21 use the new units.
+ *
+ * @param units - 'mm' or 'in'
+ * @return 'G21' or 'G20'
+ */
+export function unitsCommand(units) {
+    return units === 'in' ? 'G20' : 'G21';
+}
+
+/**
  * @brief Converts a position in millimeters to the display units.
  * @param valueMm - the value in millimeters
  * @param units - 'mm' or 'in'
