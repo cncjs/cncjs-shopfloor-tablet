@@ -1,12 +1,33 @@
 /*
- * Settings panel. For now: color mode, the connection (Disconnect, Close
- * port, Connect automatically), full screen and installing; jogging and the
- * rest follow with their features.
+ * Settings panel: color mode, jogging (step sizes, feeds, diagonal
+ * buttons), the connection (Disconnect, Close port, Connect automatically),
+ * full screen and installing.
  */
 
 import { $, el } from '../dom.js';
 import { describePort } from './header.js';
 import { describeInstall } from '../pwa.js';
+import { parseSteps } from '../jog.js';
+
+/**
+ * @brief Picks the step from a new list that is closest to the one selected before.
+ * @param steps - the new step list, ascending
+ * @param selected - the step selected before
+ * @return a step from the list
+ */
+export function closestStep(steps, selected) {
+    return steps.reduce((best, step) => (Math.abs(step - selected) < Math.abs(best - selected) ? step : best), steps[0]);
+}
+
+/**
+ * @brief Reads a feed rate typed by the user.
+ * @param text - the input
+ * @return a positive whole number, or null when the input is not usable
+ */
+export function parseFeed(text) {
+    const n = Math.round(Number(text));
+    return Number.isFinite(n) && n > 0 ? n : null;
+}
 
 const COLOR_MODE_CHOICES = [
     { value: 'cncjs', label: 'Follow cncjs', hint: 'Uses the color mode chosen in the full cncjs interface (Settings > General). If that is set to System, this device\'s light or dark setting decides.' },
@@ -36,6 +57,11 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     const autoToggle = $('#settings-auto-connect', root);
     const fullscreenToggle = $('#fullscreen-toggle', root);
     const fullscreenHint = $('#fullscreen-hint', root);
+    const metricStepsInput = $('#metric-steps', root);
+    const imperialStepsInput = $('#imperial-steps', root);
+    const feedXYInput = $('#jog-feed-xy', root);
+    const feedZInput = $('#jog-feed-z', root);
+    const diagonalsToggle = $('#jog-diagonals', root);
 
     const installStatus = $('#install-status', root);
     const installButton = $('#install-button', root);
@@ -53,6 +79,37 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     });
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
     fullscreenToggle.addEventListener('click', () => fullscreen.setEnabled(!settings.get().fullscreen));
+    diagonalsToggle.addEventListener('click', () => settings.update({ jogDiagonals: !settings.get().jogDiagonals }));
+
+    // Step lists and feeds are saved when the field is left; unusable input puts the old value back.
+    metricStepsInput.addEventListener('change', () => {
+        const steps = parseSteps(metricStepsInput.value);
+        if (steps.length > 0) {
+            settings.update({ metricSteps: steps, metricStep: closestStep(steps, settings.get().metricStep) });
+        }
+        renderJogging();
+    });
+    imperialStepsInput.addEventListener('change', () => {
+        const steps = parseSteps(imperialStepsInput.value);
+        if (steps.length > 0) {
+            settings.update({ imperialSteps: steps, imperialStep: closestStep(steps, settings.get().imperialStep) });
+        }
+        renderJogging();
+    });
+    feedXYInput.addEventListener('change', () => {
+        const feed = parseFeed(feedXYInput.value);
+        if (feed) {
+            settings.update({ jogFeedXY: feed });
+        }
+        renderJogging();
+    });
+    feedZInput.addEventListener('change', () => {
+        const feed = parseFeed(feedZInput.value);
+        if (feed) {
+            settings.update({ jogFeedZ: feed });
+        }
+        renderJogging();
+    });
 
     /**
      * @brief Rebuilds the color mode buttons and the explanation of the current choice.
@@ -89,6 +146,25 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     }
 
     /**
+     * @brief Shows the jog settings, leaving a field alone while it is being edited.
+     */
+    function renderJogging() {
+        const s = settings.get();
+        const fields = [
+            [metricStepsInput, s.metricSteps.join(', ')],
+            [imperialStepsInput, s.imperialSteps.join(', ')],
+            [feedXYInput, String(s.jogFeedXY)],
+            [feedZInput, String(s.jogFeedZ)]
+        ];
+        for (const [input, value] of fields) {
+            if (root.activeElement !== input) {
+                input.value = value;
+            }
+        }
+        diagonalsToggle.setAttribute('aria-checked', s.jogDiagonals ? 'true' : 'false');
+    }
+
+    /**
      * @brief Shows the full screen setting, or why it is not available.
      */
     function renderFullscreen() {
@@ -111,11 +187,13 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     settings.subscribe(renderColorMode);
     settings.subscribe(renderAutoConnect);
     settings.subscribe(renderFullscreen);
+    settings.subscribe(renderJogging);
     installer.subscribe(renderInstall);
     renderInstall();
     model.subscribe(['connection', 'server'], renderConnection);
     renderColorMode();
     renderAutoConnect();
     renderFullscreen();
+    renderJogging();
     renderConnection();
 }

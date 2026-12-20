@@ -137,3 +137,12 @@ test('Settings explains how the app can be installed', () => {
     assert.deepEqual(describeInstall({ installed: false, available: true, secure: true }).canPrompt, true);
     assert.match(describeInstall({ installed: false, available: false, secure: true }).text, /browser menu/);
 });
+
+test('edited step lists keep the closest selected step, and feeds must be positive', async () => {
+    const { closestStep, parseFeed } = await import('../src/js/views/settings-panel.js');
+    assert.equal(closestStep([0.05, 0.5, 5], 1), 0.5);
+    assert.equal(closestStep([0.01, 0.1, 1, 10], 1), 1);
+    assert.equal(parseFeed('1500'), 1500);
+    assert.equal(parseFeed('0'), null);
+    assert.equal(parseFeed('abc'), null);
+});

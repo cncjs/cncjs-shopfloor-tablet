@@ -179,6 +179,30 @@
                     <p id="color-mode-hint" class="label" style="flex-basis: 100%; margin: 0"></p>
                 </div>
             </div>
+            <h2 class="section-title">Jogging</h2>
+            <div class="card card-padded">
+                <div class="setting-row">
+                    <label for="metric-steps" class="setting-label">Steps in mm</label>
+                    <input id="metric-steps" class="field mono" inputmode="decimal" style="flex: 1 1 200px; max-width: 280px">
+                </div>
+                <div class="setting-row">
+                    <label for="imperial-steps" class="setting-label">Steps in inches</label>
+                    <input id="imperial-steps" class="field mono" inputmode="decimal" style="flex: 1 1 200px; max-width: 280px">
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Jog feed (mm/min)</span>
+                    <span class="row">
+                        <label for="jog-feed-xy" class="label">XY</label>
+                        <input id="jog-feed-xy" class="field mono" inputmode="numeric" style="width: 96px; text-align: right">
+                        <label for="jog-feed-z" class="label">Z</label>
+                        <input id="jog-feed-z" class="field mono" inputmode="numeric" style="width: 96px; text-align: right">
+                    </span>
+                </div>
+                <div class="setting-row">
+                    <span class="grow"><span style="display: block">Diagonal jog buttons</span><span class="label">Move X and Y at once. Watch both axes when you use them.</span></span>
+                    <button id="jog-diagonals" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Diagonal jog buttons"></button>
+                </div>
+            </div>
             <h2 class="section-title">Machine</h2>
             <div class="card card-padded">
                 <div class="setting-row">
