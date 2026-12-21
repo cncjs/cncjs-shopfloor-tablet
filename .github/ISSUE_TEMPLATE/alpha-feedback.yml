@@ -1,0 +1,33 @@
+name: Alpha feedback
+description: "Tell us how v3 works for you: what you like, what's missing, what's awkward."
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Version 3 is in alpha, and your experience on the shop floor shapes what comes next.
+        Short and blunt is fine. For something that is plainly broken, the bug report form is better.
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: Machine and controller, cncjs version, and the phones or tablets you use.
+      placeholder: e.g. 3018 with Grbl 1.1h, cncjs 1.14.2 on a Raspberry Pi 4, Pixel 8 and an old iPad
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works well
+  - type: textarea
+    id: missing
+    attributes:
+      label: What's missing or awkward
+      description: Things you still go back to the full cncjs UI for, steps that take too many taps, things that are hard to read or hit.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots welcome.
