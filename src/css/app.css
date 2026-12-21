@@ -740,6 +740,44 @@ input[type="checkbox"] {
     min-height: 44px;
 }
 
+/*
+ * The readout gives way too: its rows shrink from 62 px to 42 px before the
+ * column has to scroll. With the browser's bars showing (not fullscreen),
+ * the jog feed hint goes and the gaps get tighter; with four or more axes,
+ * the machine position moves beside the work position so a row needs less
+ * height.
+ */
+[data-layout="tablet"] .dro {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: calc(var(--axes, 3) * var(--dro-min-row, 42px) + 10px);
+}
+
+[data-layout="tablet"] .dro-row {
+    flex: 1 1 62px;
+    min-height: var(--dro-min-row, 42px);
+}
+
+@media (max-height: 700px) {
+    [data-layout="tablet"] .jog-panel { gap: 8px; }
+    [data-layout="tablet"] #jog-feed-label { display: none; }
+    [data-layout="tablet"] .dro[data-axes="4"] .dro-row,
+    [data-layout="tablet"] .dro[data-axes="5"] .dro-row,
+    [data-layout="tablet"] .dro[data-axes="6"] .dro-row { min-height: 36px; }
+    [data-layout="tablet"] .dro[data-axes="4"],
+    [data-layout="tablet"] .dro[data-axes="5"],
+    [data-layout="tablet"] .dro[data-axes="6"] { --dro-min-row: 36px; }
+    [data-layout="tablet"] .dro[data-axes="4"] .dro-value,
+    [data-layout="tablet"] .dro[data-axes="5"] .dro-value,
+    [data-layout="tablet"] .dro[data-axes="6"] .dro-value {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 12px;
+        padding: 2px 0;
+    }
+}
+
 /* ---------- Jog panel on a phone ----------
  *
  * Portrait: the position readout takes the height the jog pad leaves over,
