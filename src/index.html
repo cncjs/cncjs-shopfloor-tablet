@@ -135,6 +135,11 @@
                 <div id="step-seg" class="seg grow mono" role="group" aria-label="Jog step"></div>
                 <div id="units-seg" class="seg" role="group" aria-label="Units"></div>
             </div>
+            <div id="jog-column-row" class="row jog-column" hidden>
+                <span class="label" style="width: 52px">Axis</span>
+                <div id="jog-column-seg" class="seg" role="group" aria-label="Axis of the right-hand jog buttons"></div>
+                <div id="rotary-step-seg" class="seg grow mono" role="group" aria-label="Rotary jog step"></div>
+            </div>
             <div class="jog-pad">
                 <div class="jog-grid">
                     <button type="button" class="btn jog-btn diagonal" data-jog="X-,Y+" aria-label="Jog X minus, Y plus" title="Jog X minus, Y plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(-45deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -291,6 +296,14 @@
                     </span>
                 </div>
                 <div class="setting-row">
+                    <label for="rotary-steps" class="setting-label"><span style="display: block">Steps in degrees</span><span class="label">Rotary axes A, B, C</span></label>
+                    <input id="rotary-steps" class="field mono" inputmode="decimal" style="flex: 1 1 200px; max-width: 280px">
+                </div>
+                <div class="setting-row">
+                    <label for="jog-feed-rotary" class="setting-label">Rotary jog feed (°/min)</label>
+                    <input id="jog-feed-rotary" class="field mono" inputmode="numeric" style="width: 96px; text-align: right">
+                </div>
+                <div class="setting-row">
                     <span class="grow"><span style="display: block">Diagonal jog buttons</span><span class="label">Move X and Y at once. Watch both axes when you use them.</span></span>
                     <button id="jog-diagonals" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Diagonal jog buttons"></button>
                 </div>
@@ -309,6 +322,10 @@
                     </span>
                 </div>
                 <p id="settings-disconnect-note" class="label" style="margin: -4px 0 8px" hidden>Disconnect leaves the machine connected for other devices. Close port disconnects every device using it, including the full cncjs interface and pendants.</p>
+                <div class="setting-row">
+                    <span class="setting-label" style="flex-basis: 180px"><span style="display: block">Axes</span><span id="axes-hint" class="label"></span></span>
+                    <span id="axes-toggles" class="row" style="flex-wrap: wrap"></span>
+                </div>
                 <div class="setting-row">
                     <span class="grow"><span style="display: block">Connect automatically</span><span class="label">Open the last port when the page loads</span></span>
                     <button id="settings-auto-connect" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Connect automatically"></button>

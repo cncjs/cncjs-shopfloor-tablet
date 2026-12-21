@@ -128,3 +128,35 @@ test('the X0 Y0 confirmation says where the move starts and at which Z', async (
     assert.equal(question.title, 'Move to X0 Y0?');
     assert.equal(question.message, 'Moves at rapid speed to X0 Y0 in G54, at the current Z height (Z 5.000 mm). Now at X 12.500, Y 4.250 mm.');
 });
+
+test('rotary axes are degrees: never converted, own feed for rotary-only jogs', async () => {
+    const { isRotary, axisUnits, unitLabel, jogCommands, toDisplayUnits, formatPosition } = await import('../src/js/jog.js');
+    assert.equal(isRotary('A'), true);
+    assert.equal(isRotary('z'), false);
+    assert.equal(axisUnits('A', 'in'), 'deg');
+    assert.equal(axisUnits('X', 'in'), 'in');
+    assert.equal(unitLabel('deg'), '°');
+    assert.equal(toDisplayUnits(90, 'deg'), 90);
+    assert.equal(formatPosition(90, 'deg'), '90.000');
+    assert.deepEqual(jogCommands('Grbl', { A: 15 }, { units: 'in', feedMm: 300, feedDeg: 1800 }), ['$J=G91 G21 A15 F1800']);
+    assert.deepEqual(jogCommands('Grbl', { Z: 0.1 }, { units: 'in', feedMm: 300, feedDeg: 1800 }), ['$J=G91 G21 Z2.54 F300']);
+    assert.deepEqual(jogCommands('Marlin', { A: -5 }, { units: 'in', feedMm: 300, feedDeg: 1800 }), ['G91', 'G1 A-5 F1800', 'G90']);
+});
+
+test('shown axes: X, Y, Z always, reported extra axes unless hidden; the jog column falls back to Z', async () => {
+    const { machineAxes, reportedExtraAxes, columnAxis } = await import('../src/js/views/jog-panel.js');
+    const machine = { mpos: { x: 0, y: 0, z: 0, a: 0, c: 0 } };
+    assert.deepEqual(reportedExtraAxes(machine), ['A', 'C']);
+    assert.deepEqual(machineAxes(machine), ['X', 'Y', 'Z', 'A', 'C']);
+    assert.deepEqual(machineAxes(machine, ['C']), ['X', 'Y', 'Z', 'A']);
+    assert.deepEqual(machineAxes({ mpos: { x: 0, y: 0, z: 0 } }), ['X', 'Y', 'Z']);
+    assert.equal(columnAxis('A', ['X', 'Y', 'Z', 'A']), 'A');
+    assert.equal(columnAxis('B', ['X', 'Y', 'Z', 'A']), 'Z', 'B is not shown');
+    assert.equal(columnAxis('X', ['X', 'Y', 'Z']), 'Z');
+});
+
+test('confirmations give rotary axes in degrees', async () => {
+    const { zeroConfirmation } = await import('../src/js/views/jog-panel.js');
+    const question = zeroConfirmation({ axes: ['X', 'Y', 'Z', 'A'], allAxes: ['X', 'Y', 'Z', 'A'], positions: { X: 1, Y: 2, Z: 3, A: 90 }, units: 'mm', offset: 'G54' });
+    assert.match(question.message, /Now: X 1\.000, Y 2\.000, Z 3\.000 mm, A 90\.000°\./);
+});

@@ -1,5 +1,5 @@
 /*
- * Settings panel: color mode, position colors, jogging (step sizes, feeds, diagonal
+ * Settings panel: color mode, position colors, axes, jogging (step sizes, feeds, diagonal
  * buttons, confirmations), the connection (Disconnect, Close port,
  * Connect automatically), full screen and installing.
  */
@@ -8,6 +8,7 @@ import { $, el } from '../dom.js';
 import { describePort } from './header.js';
 import { describeInstall } from '../pwa.js';
 import { parseSteps } from '../jog.js';
+import { reportedExtraAxes } from './jog-panel.js';
 import { POSITION_COLOR_PRESETS, MIN_CONTRAST, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
 
 /**
@@ -66,6 +67,10 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     const feedZInput = $('#jog-feed-z', root);
     const diagonalsToggle = $('#jog-diagonals', root);
     const confirmZeroToggle = $('#confirm-zero', root);
+    const rotaryStepsInput = $('#rotary-steps', root);
+    const feedRotaryInput = $('#jog-feed-rotary', root);
+    const axesHint = $('#axes-hint', root);
+    const axesToggles = $('#axes-toggles', root);
 
     const installStatus = $('#install-status', root);
     const installButton = $('#install-button', root);
@@ -108,6 +113,20 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
         }
         renderJogging();
     });
+    rotaryStepsInput.addEventListener('change', () => {
+        const steps = parseSteps(rotaryStepsInput.value);
+        if (steps.length > 0) {
+            settings.update({ rotarySteps: steps, rotaryStep: closestStep(steps, settings.get().rotaryStep) });
+        }
+        renderJogging();
+    });
+    feedRotaryInput.addEventListener('change', () => {
+        const feed = parseFeed(feedRotaryInput.value);
+        if (feed) {
+            settings.update({ jogFeedRotary: feed });
+        }
+        renderJogging();
+    });
     feedZInput.addEventListener('change', () => {
         const feed = parseFeed(feedZInput.value);
         if (feed) {
@@ -115,6 +134,41 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
         }
         renderJogging();
     });
+
+    /**
+     * @brief Shows the axes beyond X, Y and Z that the controller reports, each with a switch to hide it.
+     */
+    let lastAxesKey = null;
+    function renderAxes() {
+        const { machine, connection: conn } = model.get();
+        const extra = conn.status === 'open' ? reportedExtraAxes(machine) : [];
+        const hidden = settings.get().hiddenAxes;
+        const key = `${conn.status}|${extra.join()}|${hidden.join()}`;
+        if (key === lastAxesKey) {
+            return;
+        }
+        lastAxesKey = key;
+        if (conn.status !== 'open') {
+            axesHint.textContent = 'Connect to see which axes the controller reports.';
+        } else if (extra.length === 0) {
+            axesHint.textContent = 'The controller reports X, Y and Z.';
+        } else {
+            axesHint.textContent = `The controller also reports ${extra.join(', ')}. Hide axes that are not in use.`;
+        }
+        axesToggles.replaceChildren(...extra.map((axis) => el('span', { class: 'row axis-toggle' },
+            el('span', {}, axis),
+            el('button', {
+                type: 'button',
+                class: 'toggle',
+                role: 'switch',
+                'aria-checked': hidden.includes(axis) ? 'false' : 'true',
+                'aria-label': `Show ${axis}`,
+                onclick: () => {
+                    const current = settings.get().hiddenAxes;
+                    settings.update({ hiddenAxes: current.includes(axis) ? current.filter((a) => a !== axis) : [...current, axis] });
+                }
+            }))));
+    }
 
     /**
      * @brief Rebuilds the color mode buttons and the explanation of the current choice.
@@ -235,7 +289,9 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
             [metricStepsInput, s.metricSteps.join(', ')],
             [imperialStepsInput, s.imperialSteps.join(', ')],
             [feedXYInput, String(s.jogFeedXY)],
-            [feedZInput, String(s.jogFeedZ)]
+            [feedZInput, String(s.jogFeedZ)],
+            [rotaryStepsInput, s.rotarySteps.join(', ')],
+            [feedRotaryInput, String(s.jogFeedRotary)]
         ];
         for (const [input, value] of fields) {
             if (root.activeElement !== input) {
@@ -271,6 +327,8 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     settings.subscribe(renderAutoConnect);
     settings.subscribe(renderFullscreen);
     settings.subscribe(renderJogging);
+    settings.subscribe(renderAxes);
+    model.subscribe(['machine', 'connection'], renderAxes);
     installer.subscribe(renderInstall);
     renderInstall();
     model.subscribe(['connection', 'server'], renderConnection);
@@ -279,5 +337,6 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     renderAutoConnect();
     renderFullscreen();
     renderJogging();
+    renderAxes();
     renderConnection();
 }

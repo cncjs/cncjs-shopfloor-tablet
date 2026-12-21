@@ -29,6 +29,14 @@ export const DEFAULT_SETTINGS = Object.freeze({
     jogFeedZ: 300,
     // Diagonal jog buttons move two axes at once; off by default, as in v2.
     jogDiagonals: false,
+    // Rotary axes (A, B, C): steps in degrees, feed in degrees/min.
+    rotarySteps: [1, 5, 15, 90],
+    rotaryStep: 5,
+    jogFeedRotary: 1800,
+    // The axis the right-hand jog column moves: 'Z', or a shown rotary axis.
+    jogColumnAxis: 'Z',
+    // Rotary axes the controller reports but that are not in use.
+    hiddenAxes: [],
     // Colors of the work and machine positions per color mode; null is the normal text color.
     workPositionColor: { dark: null, light: null },
     machinePositionColor: { dark: null, light: null },

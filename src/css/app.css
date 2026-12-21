@@ -735,11 +735,18 @@ input[type="checkbox"] {
     flex: 1 0 0;
     flex-direction: column;
     container-type: inline-size;
-    min-height: calc(var(--axes, 3) * 62px + 8px);
+    min-height: calc(var(--axes, 3) * var(--dro-min-row, 62px) + 8px);
 }
 
 [data-layout="phone"] .dro-row {
     flex: 1;
+    min-height: var(--dro-min-row, 62px);
+}
+
+/* Five or six axes on a phone: rows may get shorter before the panel scrolls. */
+[data-layout="phone"] .dro[data-axes="5"],
+[data-layout="phone"] .dro[data-axes="6"] {
+    --dro-min-row: 48px;
 }
 
 [data-layout="phone"] .dro-axis {
@@ -771,9 +778,10 @@ input[type="checkbox"] {
     [data-layout="phone"] .jog-panel {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
         grid-template-areas:
             "offset steps"
+            "dro    column"
             "dro    pad"
             "dro    actions";
         column-gap: 16px;
@@ -781,12 +789,39 @@ input[type="checkbox"] {
     }
 
     [data-layout="phone"] .jog-offset { grid-area: offset; }
-    [data-layout="phone"] .dro { grid-area: dro; min-height: calc(var(--axes, 3) * 40px + 8px); }
+    [data-layout="phone"] .dro { grid-area: dro; min-height: calc(var(--axes, 3) * var(--dro-min-row, 40px) + 8px); }
+
+    /* Four to six axes: shorter rows, no machine position. */
+    [data-layout="phone"] .dro[data-axes="4"],
+    [data-layout="phone"] .dro[data-axes="5"],
+    [data-layout="phone"] .dro[data-axes="6"] {
+        --dro-min-row: 30px;
+    }
+
+    [data-layout="phone"] .dro[data-axes="4"] .dro-machine,
+    [data-layout="phone"] .dro[data-axes="5"] .dro-machine,
+    [data-layout="phone"] .dro[data-axes="6"] .dro-machine {
+        display: none;
+    }
+
+    [data-layout="phone"] .dro .btn {
+        min-height: 32px;
+    }
+
+    /* Shorter controls so steps, axis switch, pad and buttons fit the height. */
+    [data-layout="phone"] .jog-panel .seg > button {
+        min-height: 32px;
+    }
+
+    [data-layout="phone"] .jog-actions .btn {
+        min-height: 38px;
+    }
     [data-layout="phone"] .jog-actions { grid-area: actions; }
     [data-layout="phone"] .jog-steps { grid-area: steps; }
+    [data-layout="phone"] .jog-column { grid-area: column; }
 
     [data-layout="phone"] .dro-row {
-        min-height: 40px;
+        min-height: var(--dro-min-row, 40px);
     }
 
 
@@ -796,19 +831,20 @@ input[type="checkbox"] {
     }
 
     [data-layout="phone"] .jog-grid {
-        grid-auto-rows: minmax(40px, 1fr);
+        grid-auto-rows: minmax(34px, 1fr);
     }
 
     [data-layout="phone"] .jog-z > *,
     [data-layout="phone"] .jog-btn {
         flex: 1;
         height: auto;
-        min-height: 40px;
+        min-height: 34px;
     }
 
     /* The buttons say what they are; the labels would squeeze the offsets and steps. */
     [data-layout="phone"] .jog-offset > .label,
-    [data-layout="phone"] .jog-steps > .label {
+    [data-layout="phone"] .jog-steps > .label,
+    [data-layout="phone"] .jog-column > .label {
         display: none;
     }
 

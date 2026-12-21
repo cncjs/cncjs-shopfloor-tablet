@@ -8,6 +8,8 @@
  * Units: Grbl and the others report positions in millimeters. The display
  * follows the controller's modal units (G20 inches, G21 millimeters), as in
  * cncjs, so values typed for Set and Go to are in the displayed units.
+ * Rotary axes (A, B, C) are in degrees whatever G20/G21 says, and are never
+ * converted.
  */
 
 import { ACTIVE_STATE } from './controller-state.js';
@@ -16,6 +18,37 @@ export const MM_PER_INCH = 25.4;
 
 /** Work coordinate systems and their P number for G10 L20. */
 export const WORK_OFFSETS = ['G54', 'G55', 'G56', 'G57', 'G58', 'G59'];
+
+/** Axes whose positions are angles in degrees. */
+export const ROTARY_AXES = Object.freeze(['A', 'B', 'C']);
+
+/**
+ * @brief Tells whether an axis is rotary.
+ * @param axis - an axis letter
+ * @return true for A, B and C
+ */
+export function isRotary(axis) {
+    return ROTARY_AXES.includes(String(axis).toUpperCase());
+}
+
+/**
+ * @brief Returns the units of one axis.
+ * @param axis - an axis letter
+ * @param units - the display units of the linear axes, 'mm' or 'in'
+ * @return 'deg' for rotary axes, otherwise units
+ */
+export function axisUnits(axis, units) {
+    return isRotary(axis) ? 'deg' : units;
+}
+
+/**
+ * @brief Returns the text shown after a value: 'mm', 'in' or '°'.
+ * @param units - 'mm', 'in' or 'deg'
+ * @return the label
+ */
+export function unitLabel(units) {
+    return units === 'deg' ? '°' : units;
+}
 
 /**
  * @brief Tells which units the controller works in.
@@ -41,8 +74,8 @@ export function unitsCommand(units) {
 
 /**
  * @brief Converts a position in millimeters to the display units.
- * @param valueMm - the value in millimeters
- * @param units - 'mm' or 'in'
+ * @param valueMm - the value in millimeters (degrees for rotary axes)
+ * @param units - 'mm', 'in' or 'deg' (see axisUnits)
  * @return the value in the display units
  */
 export function toDisplayUnits(valueMm, units) {
@@ -50,9 +83,9 @@ export function toDisplayUnits(valueMm, units) {
 }
 
 /**
- * @brief Formats a position for the display: 3 decimals for mm, 4 for inches, a real minus sign.
+ * @brief Formats a position for the display: 3 decimals for mm and degrees, 4 for inches, a real minus sign.
  * @param value - the value in display units
- * @param units - 'mm' or 'in'
+ * @param units - 'mm', 'in' or 'deg'
  * @return the formatted text, e.g. '−12.500'
  */
 export function formatPosition(value, units) {
@@ -121,25 +154,29 @@ export function jogAvailability({ workflow, activeState, connected }) {
  *
  * Grbl gets a $J= jog in millimeters: it uses the jog feed, does not change
  * the modal state, and can be cancelled. Other controllers get a relative
- * G1 move in their current units, followed by G90.
+ * G1 move in their current units, followed by G90. Rotary distances are
+ * degrees and are never converted; a move of rotary axes only uses the
+ * rotary feed in degrees per minute.
  *
  * @param controllerType - 'Grbl', 'Smoothie', 'Marlin' or 'TinyG'
  * @param move - distances per axis in display units, e.g. { X: 1, Y: -1 }
- * @param options.units - display units, 'mm' or 'in'
+ * @param options.units - display units of the linear axes, 'mm' or 'in'
  * @param options.feedMm - feed rate in mm/min
+ * @param options.feedDeg - feed rate in degrees/min, for rotary-only moves
  * @return the lines to send
  */
-export function jogCommands(controllerType, move, { units, feedMm }) {
+export function jogCommands(controllerType, move, { units, feedMm, feedDeg = feedMm }) {
     const axes = Object.entries(move).filter(([, distance]) => distance);
     if (axes.length === 0) {
         return [];
     }
+    const rotaryOnly = axes.every(([axis]) => isRotary(axis));
     if (controllerType === 'Grbl') {
         const factor = units === 'in' ? MM_PER_INCH : 1;
-        const words = axes.map(([axis, distance]) => `${axis}${gcodeNumber(distance * factor)}`).join(' ');
-        return [`$J=G91 G21 ${words} F${gcodeNumber(feedMm)}`];
+        const words = axes.map(([axis, distance]) => `${axis}${gcodeNumber(isRotary(axis) ? distance : distance * factor)}`).join(' ');
+        return [`$J=G91 G21 ${words} F${gcodeNumber(rotaryOnly ? feedDeg : feedMm)}`];
     }
-    const feed = units === 'in' ? feedMm / MM_PER_INCH : feedMm;
+    const feed = rotaryOnly ? feedDeg : (units === 'in' ? feedMm / MM_PER_INCH : feedMm);
     const words = axes.map(([axis, distance]) => `${axis}${gcodeNumber(distance)}`).join(' ');
     return ['G91', `G1 ${words} F${gcodeNumber(feed)}`, 'G90'];
 }

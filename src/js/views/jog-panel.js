@@ -11,19 +11,39 @@
 import { $, $$, el } from '../dom.js';
 import {
     WORK_OFFSETS, MM_PER_INCH, displayUnits, unitsCommand, toDisplayUnits, formatPosition, jogAvailability, jogCommands,
-    canCancelJog, setWorkPositionCommand, gotoCommands
+    canCancelJog, setWorkPositionCommand, gotoCommands, isRotary, axisUnits, unitLabel
 } from '../jog.js';
 import { calculatorWith, currentValue, press } from '../rpn.js';
 
 const AXES = ['X', 'Y', 'Z', 'A', 'B', 'C'];
 
 /**
- * @brief Lists the axes the machine reports, X, Y and Z always.
+ * @brief Lists the axes the controller reports beyond X, Y and Z.
  * @param machine - the machine slice of the model
+ * @return axis letters, e.g. ['A']
+ */
+export function reportedExtraAxes(machine) {
+    return AXES.slice(3).filter((axis) => machine.mpos?.[axis.toLowerCase()] !== undefined);
+}
+
+/**
+ * @brief Lists the axes to show: X, Y and Z always, plus reported axes that are not hidden.
+ * @param machine - the machine slice of the model
+ * @param hidden - axis letters hidden in Settings
  * @return axis letters, e.g. ['X', 'Y', 'Z', 'A']
  */
-export function machineAxes(machine) {
-    return AXES.filter((axis, i) => i < 3 || machine.mpos?.[axis.toLowerCase()] !== undefined);
+export function machineAxes(machine, hidden = []) {
+    return ['X', 'Y', 'Z', ...reportedExtraAxes(machine).filter((axis) => !hidden.includes(axis))];
+}
+
+/**
+ * @brief Picks the axis the right-hand jog column moves.
+ * @param wanted - the axis chosen in the panel
+ * @param axes - the axes shown
+ * @return wanted if it is Z or a shown rotary axis, otherwise 'Z'
+ */
+export function columnAxis(wanted, axes) {
+    return wanted !== 'Z' && axes.includes(wanted) && isRotary(wanted) ? wanted : 'Z';
 }
 
 /**
@@ -53,14 +73,16 @@ function listAxes(axes) {
 }
 
 /**
- * @brief Lists positions for a message, e.g. 'X 12.500, Y 4.250 mm'.
+ * @brief Lists positions for a message, e.g. 'X 12.500, Y 4.250 mm, A 90.000°'.
  * @param axes - axis letters
  * @param positions - work positions in display units by axis letter
- * @param units - 'mm' or 'in'
+ * @param units - units of the linear axes, 'mm' or 'in'
  * @return the text
  */
 function listPositions(axes, positions, units) {
-    return `${axes.map((axis) => `${axis} ${formatPosition(positions[axis], units)}`).join(', ')} ${units}`;
+    const linear = axes.filter((axis) => !isRotary(axis)).map((axis) => `${axis} ${formatPosition(positions[axis], units)}`);
+    const rotary = axes.filter(isRotary).map((axis) => `${axis} ${formatPosition(positions[axis], 'deg')}°`);
+    return [linear.length ? `${linear.join(', ')} ${units}` : '', ...rotary].filter(Boolean).join(', ');
 }
 
 /**
@@ -117,6 +139,10 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     const cancelButton = $('#jog-cancel', root);
     const feedLabel = $('#jog-feed-label', root);
     const jogButtons = $$('[data-jog]', root);
+    const columnButtons = $$('.jog-z [data-jog]', root);
+    const columnRow = $('#jog-column-row', root);
+    const columnSeg = $('#jog-column-seg', root);
+    const rotaryStepSeg = $('#rotary-step-seg', root);
     const diagonalButtons = $$('.jog-btn.diagonal', root);
 
     const dialog = $('#set-dialog', root);
@@ -154,7 +180,23 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
      */
     function workPosition(axis) {
         const { machine, units } = current();
-        return toDisplayUnits(machine.wpos?.[axis.toLowerCase()] ?? 0, units);
+        return toDisplayUnits(machine.wpos?.[axis.toLowerCase()] ?? 0, axisUnits(axis, units));
+    }
+
+    /**
+     * @brief Lists the axes shown, leaving out those hidden in Settings.
+     * @return axis letters
+     */
+    function shownAxes() {
+        return machineAxes(current().machine, settings.get().hiddenAxes);
+    }
+
+    /**
+     * @brief Returns the axis the right-hand jog column moves now.
+     * @return 'Z', 'A', 'B' or 'C'
+     */
+    function currentColumnAxis() {
+        return columnAxis(settings.get().jogColumnAxis, shownAxes());
     }
 
     /**
@@ -171,7 +213,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
      * @return values by axis letter
      */
     function workPositions() {
-        return Object.fromEntries(machineAxes(current().machine).map((axis) => [axis, workPosition(axis)]));
+        return Object.fromEntries(shownAxes().map((axis) => [axis, workPosition(axis)]));
     }
 
     /**
@@ -182,7 +224,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         const { type, wcs, units, machine } = current();
         if (settings.get().confirmZero) {
             const question = zeroConfirmation({
-                axes, allAxes: machineAxes(machine), positions: workPositions(), units, offset: type === 'Marlin' ? 'G92' : wcs
+                axes, allAxes: shownAxes(), positions: workPositions(), units, offset: type === 'Marlin' ? 'G92' : wcs
             });
             if (!(await confirm.ask(question))) {
                 return;
@@ -255,6 +297,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         droCells = {};
         // app.css sizes the rows and digits from the number of axes.
         dro.style.setProperty('--axes', String(Math.max(axes.length, 1)));
+        dro.dataset.axes = String(axes.length);
         measureDro();
         dro.replaceChildren(...axes.map((axis) => {
             const work = el('span', { class: 'mono dro-work' });
@@ -282,17 +325,21 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
      */
     function renderDro() {
         const { machine, units, availability } = current();
-        const axes = machineAxes(machine);
+        const axes = shownAxes();
         if (axes.join() !== droAxes) {
             droAxes = axes.join();
             buildDro(axes);
+            // The column switch and feed note list the shown axes too.
+            renderSteps();
         }
         for (const axis of axes) {
             const key = axis.toLowerCase();
             const cells = droCells[axis];
-            cells.work.textContent = formatPosition(toDisplayUnits(machine.wpos?.[key] ?? 0, units), units);
+            const u = axisUnits(axis, units);
+            const degree = u === 'deg' ? '°' : '';
+            cells.work.textContent = formatPosition(toDisplayUnits(machine.wpos?.[key] ?? 0, u), u) + degree;
             cells.machinePos.textContent = machine.hasWorkPosition
-                ? `MPos ${formatPosition(toDisplayUnits(machine.mpos?.[key] ?? 0, units), units)}`
+                ? `MPos ${formatPosition(toDisplayUnits(machine.mpos?.[key] ?? 0, u), u)}${degree}`
                 : 'Position';
             cells.valueButton.disabled = !availability.canSet && !availability.canJog;
             cells.zeroButton.disabled = !availability.canSet;
@@ -316,10 +363,42 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         }, String(value))));
         const feedUnits = units === 'in' ? 'in/min' : 'mm/min';
         const feed = (mm) => (units === 'in' ? Math.round((mm / MM_PER_INCH) * 10) / 10 : mm);
-        feedLabel.textContent = `Tap a position to set it or go to it. Jog feed ${feed(s.jogFeedXY)} ${feedUnits}, Z ${feed(s.jogFeedZ)} ${feedUnits}.`;
+        const rotary = shownAxes().filter(isRotary);
+        feedLabel.textContent = `Tap a position to set it or go to it. Jog feed ${feed(s.jogFeedXY)} ${feedUnits}, Z ${feed(s.jogFeedZ)} ${feedUnits}`
+            + (rotary.length ? `, ${rotary.join(', ')} ${s.jogFeedRotary}°/min.` : '.');
         for (const button of diagonalButtons) {
             button.classList.toggle('invisible', !s.jogDiagonals);
         }
+        renderColumn();
+    }
+
+    /**
+     * @brief Shows the Z / A / B / C switch for the right-hand jog column, and the
+     * rotary step sizes when a rotary axis is chosen. Hidden when only Z is there.
+     */
+    function renderColumn() {
+        const s = settings.get();
+        const rotary = shownAxes().filter(isRotary);
+        const axis = currentColumnAxis();
+        columnRow.hidden = rotary.length === 0;
+        columnSeg.replaceChildren(...['Z', ...rotary].map((value) => el('button', {
+            type: 'button',
+            title: `The right-hand buttons jog ${value}`,
+            'aria-pressed': value === axis ? 'true' : 'false',
+            onclick: () => settings.update({ jogColumnAxis: value })
+        }, value)));
+        rotaryStepSeg.hidden = !isRotary(axis);
+        rotaryStepSeg.replaceChildren(...s.rotarySteps.map((value) => el('button', {
+            type: 'button',
+            'aria-pressed': value === s.rotaryStep ? 'true' : 'false',
+            title: `Jog ${axis} by ${value}°`,
+            onclick: () => settings.update({ rotaryStep: value })
+        }, `${value}°`)));
+        const [plus, minus] = columnButtons;
+        plus.dataset.jog = `${axis}+`;
+        plus.textContent = `${axis}+`;
+        minus.dataset.jog = `${axis}-`;
+        minus.textContent = `${axis}\u2212`;
     }
 
     /**
@@ -363,10 +442,11 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     for (const button of jogButtons) {
         button.addEventListener('click', () => {
             const { type, units } = current();
-            const move = parseJog(button.dataset.jog, currentStep());
             const s = settings.get();
+            const rotary = isRotary(button.dataset.jog[0]);
+            const move = parseJog(button.dataset.jog, rotary ? s.rotaryStep : currentStep());
             const feedMm = 'Z' in move ? s.jogFeedZ : s.jogFeedXY;
-            send('canJog', jogCommands(type, move, { units, feedMm }));
+            send('canJog', jogCommands(type, move, { units, feedMm, feedDeg: s.jogFeedRotary }));
         });
     }
 
@@ -382,7 +462,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         }
     });
     zeroXY.addEventListener('click', () => zero(['X', 'Y']));
-    zeroAll.addEventListener('click', () => zero(machineAxes(current().machine)));
+    zeroAll.addEventListener('click', () => zero(shownAxes()));
     gotoXY0.addEventListener('click', gotoXY);
 
     // ---------- Set-position dialog ----------
@@ -394,7 +474,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     function openDialog(axis) {
         dialogAxis = axis;
         const { units } = current();
-        calc = calculatorWith(Number(workPosition(axis).toFixed(units === 'in' ? 4 : 3)));
+        calc = calculatorWith(Number(workPosition(axis).toFixed(axisUnits(axis, units) === 'in' ? 4 : 3)));
         renderDialog();
         if (!dialog.open) {
             dialog.showModal();
@@ -402,16 +482,24 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     }
 
     /**
+     * @brief Shows the dialog axis's current position, e.g. 'Current A: 90.000° · G54'.
+     */
+    function renderCurrentText() {
+        const u = axisUnits(dialogAxis, current().units);
+        const value = formatPosition(workPosition(dialogAxis), u);
+        currentText.textContent = `Current ${dialogAxis}: ${u === 'deg' ? `${value}°` : `${value} ${unitLabel(u)}`} · ${current().wcs}`;
+    }
+
+    /**
      * @brief Updates the dialog: axis buttons, current position, calculator and action labels.
      */
     function renderDialog() {
-        const { units } = current();
-        axisSeg.replaceChildren(...machineAxes(current().machine).map((axis) => el('button', {
+        axisSeg.replaceChildren(...shownAxes().map((axis) => el('button', {
             type: 'button',
             'aria-pressed': axis === dialogAxis ? 'true' : 'false',
             onclick: () => openDialog(axis)
         }, axis)));
-        currentText.textContent = `Current ${dialogAxis}: ${formatPosition(workPosition(dialogAxis), units)} ${units} · ${current().wcs}`;
+        renderCurrentText();
         // The line above shows the value below the one displayed: the top of the stack while typing,
         // otherwise the second value on the stack.
         const below = calc.entry !== '' ? calc.stack[calc.stack.length - 1] : calc.stack[calc.stack.length - 2];
@@ -461,7 +549,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         renderWcs();
         renderAvailability();
         if (dialog.open) {
-            currentText.textContent = `Current ${dialogAxis}: ${formatPosition(workPosition(dialogAxis), current().units)} ${current().units} · ${current().wcs}`;
+            renderCurrentText();
         }
     });
     model.subscribe(['workflow', 'connection'], () => {
@@ -469,7 +557,10 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         renderWcs();
         renderAvailability();
     });
-    settings.subscribe(renderSteps);
+    settings.subscribe(() => {
+        renderSteps();
+        renderDro();
+    });
     // Step sizes depend on the units, which come from the machine's modal state.
     let lastUnits = '';
     model.subscribe(['machine'], () => {
