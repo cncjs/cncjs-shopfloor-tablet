@@ -45,6 +45,11 @@ test('#/connect shows the connection page offline and the first tab once connect
     assert.deepEqual(panelsForTab('connect', 'tablet', true), ['jog', 'run']);
 });
 
+test('the probe tab is not offered yet and falls back to the first tab', () => {
+    assert.equal(resolveTab('probe', 'phone'), 'jog');
+    assert.equal(resolveTab('probe', 'tablet'), 'machine');
+});
+
 test('the tab is read from the hash', () => {
     assert.equal(tabFromHash('#/files'), 'files');
     assert.equal(tabFromHash('#run'), 'run');
