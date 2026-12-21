@@ -40,6 +40,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // Colors of the work and machine positions per color mode; null is the normal text color.
     workPositionColor: { dark: null, light: null },
     machinePositionColor: { dark: null, light: null },
+    // MDI message colors per color mode; null is the default (accent, text, muted).
+    consoleSentColor: { dark: null, light: null },
+    consoleInfoColor: { dark: null, light: null },
+    consoleOkColor: { dark: null, light: null },
     // When the cncjs server stays unreachable: 'cncjs' (follow .cncrc
     // connectionRecovery.offlineFallback), 'on' (offline page after 30 s) or 'off'.
     offlineFallback: 'cncjs',

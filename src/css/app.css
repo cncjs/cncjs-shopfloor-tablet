@@ -641,11 +641,17 @@ input[type="checkbox"] {
 [data-color-mode="dark"] {
     --work-color: var(--work-color-dark, var(--text));
     --machine-color: var(--machine-color-dark, var(--muted));
+    --console-sent-color: var(--console-sent-color-dark, var(--accent));
+    --console-info-color: var(--console-info-color-dark, var(--text));
+    --console-ok-color: var(--console-ok-color-dark, var(--muted));
 }
 
 [data-color-mode="light"] {
     --work-color: var(--work-color-light, var(--text));
     --machine-color: var(--machine-color-light, var(--muted));
+    --console-sent-color: var(--console-sent-color-light, var(--accent));
+    --console-info-color: var(--console-info-color-light, var(--text));
+    --console-ok-color: var(--console-ok-color-light, var(--muted));
 }
 
 .dro-work {
@@ -1309,8 +1315,9 @@ dialog.sheet::backdrop {
     white-space: pre-wrap;
 }
 
-.mdi-console .sent { color: var(--accent); }
-.mdi-console .ok { color: var(--ok); }
+.mdi-console .sent { color: var(--console-sent-color); }
+.mdi-console .info { color: var(--console-info-color); }
+.mdi-console .ok { color: var(--console-ok-color); }
 .mdi-console .error,
 .mdi-console .alarm { color: var(--danger); font-weight: 600; }
 .mdi-console .note { color: var(--muted); font-weight: 400; }
@@ -1633,6 +1640,10 @@ dialog.sheet::backdrop {
     font-size: 12px;
     color: var(--machine-color);
 }
+
+.color-sample-consoleSent { font-size: 13px; color: var(--console-sent-color); }
+.color-sample-consoleInfo { font-size: 13px; color: var(--console-info-color); }
+.color-sample-consoleOk { font-size: 13px; color: var(--console-ok-color); }
 
 .swatches {
     display: flex;

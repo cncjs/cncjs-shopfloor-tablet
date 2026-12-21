@@ -1,5 +1,7 @@
 /*
- * Colors for the work and machine positions.
+ * Text colors the user can choose: the work and machine positions, and the
+ * MDI messages (sent commands, replies, ok). Errors and alarms keep the
+ * theme's danger color: a chosen color must never make an error look fine.
  *
  * As in the cncjs Axes widget, each color is kept per color mode, because a
  * color that reads well on a dark background washes out on a light one;
@@ -35,8 +37,21 @@ export const POSITION_COLOR_PRESETS = Object.freeze({
     }
 });
 
-/** Minimum contrast: large text (the work position) 3:1, small text (the machine position) 4.5:1. */
-export const MIN_CONTRAST = Object.freeze({ work: 3, machine: 4.5 });
+/** Minimum contrast: large text (the work position) 3:1, small text (everything else) 4.5:1. */
+export const MIN_CONTRAST = Object.freeze({ work: 3, machine: 4.5, consoleSent: 4.5, consoleInfo: 4.5, consoleOk: 4.5 });
+
+/**
+ * The colors that can be chosen: the setting that holds { dark, light }, the
+ * CSS name (--<css>-color-dark / -light), the presets, and what Settings shows.
+ * Small text uses the darker presets in light mode.
+ */
+export const TEXT_COLOR_ROLES = Object.freeze({
+    work: { setting: 'workPositionColor', css: 'work', presets: 'work', label: 'Work position', sample: '12.500', defaultTitle: 'The normal text color' },
+    machine: { setting: 'machinePositionColor', css: 'machine', presets: 'machine', label: 'Machine position', sample: 'MPos \u2212137.500', defaultTitle: 'The muted text color' },
+    consoleSent: { setting: 'consoleSentColor', css: 'console-sent', presets: 'machine', label: 'Sent', sample: '> G0 X10', defaultTitle: 'The accent color' },
+    consoleInfo: { setting: 'consoleInfoColor', css: 'console-info', presets: 'machine', label: 'Replies', sample: '[GC:G0 G54 G17]', defaultTitle: 'The normal text color' },
+    consoleOk: { setting: 'consoleOkColor', css: 'console-ok', presets: 'machine', label: 'ok', sample: 'ok', defaultTitle: 'The muted text color' }
+});
 
 /**
  * @brief Accepts a color only in the #rrggbb form.
@@ -82,16 +97,16 @@ export function contrastRatio(foreground, background) {
 }
 
 /**
- * @brief Lists the CSS custom properties for the position colors.
- * @param settings - the settings, with workPositionColor and machinePositionColor
+ * @brief Lists the CSS custom properties for the chosen text colors.
+ * @param settings - the settings, with one { dark, light } entry per TEXT_COLOR_ROLES setting
  * @return property names mapped to a color, or null to remove the property
  */
 export function positionColorProperties(settings) {
     const properties = {};
-    for (const [kind, key] of [['work', 'workPositionColor'], ['machine', 'machinePositionColor']]) {
-        const colors = normalizeModeColors(settings[key]);
-        properties[`--${kind}-color-dark`] = colors.dark;
-        properties[`--${kind}-color-light`] = colors.light;
+    for (const role of Object.values(TEXT_COLOR_ROLES)) {
+        const colors = normalizeModeColors(settings[role.setting]);
+        properties[`--${role.css}-color-dark`] = colors.dark;
+        properties[`--${role.css}-color-light`] = colors.light;
     }
     return properties;
 }

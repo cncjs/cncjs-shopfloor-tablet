@@ -30,13 +30,24 @@ test('every preset is readable on this UI\'s surfaces', () => {
 });
 
 test('the colors become CSS properties per mode; unset ones are removed', () => {
-    assert.deepEqual(positionColorProperties({
+    const properties = positionColorProperties({
         workPositionColor: { dark: '#84BE91', light: null },
-        machinePositionColor: { dark: 'bad', light: '#36734A' }
-    }), {
-        '--work-color-dark': '#84BE91',
-        '--work-color-light': null,
-        '--machine-color-dark': null,
-        '--machine-color-light': '#36734A'
+        machinePositionColor: { dark: 'bad', light: '#36734A' },
+        consoleOkColor: { dark: '#B0B0B0', light: null }
     });
+    assert.equal(properties['--work-color-dark'], '#84BE91');
+    assert.equal(properties['--work-color-light'], null);
+    assert.equal(properties['--machine-color-dark'], null);
+    assert.equal(properties['--machine-color-light'], '#36734A');
+    assert.equal(properties['--console-ok-color-dark'], '#B0B0B0');
+    assert.equal(properties['--console-sent-color-dark'], null, 'roles without a setting are removed');
+    assert.equal(Object.keys(properties).length, 10);
+});
+
+test('every role has its contrast minimum and presets', async () => {
+    const { TEXT_COLOR_ROLES } = await import('../src/js/position-colors.js');
+    for (const [kind, role] of Object.entries(TEXT_COLOR_ROLES)) {
+        assert.ok(MIN_CONTRAST[kind] >= 3, kind);
+        assert.ok(POSITION_COLOR_PRESETS[role.presets].dark.length > 0, kind);
+    }
 });

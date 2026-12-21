@@ -1,17 +1,17 @@
 /*
- * Settings panel: color mode, position colors, axes, jogging (step sizes, feeds, diagonal
+ * Settings panel: color mode, position and message colors, axes, jogging (step sizes, feeds, diagonal
  * buttons, confirmations), MDI (confirm macros), the connection (Disconnect, Close port,
  * Connect automatically), full screen, the offline page and installing.
  */
 
-import { $, el } from '../dom.js';
+import { $, $$, el } from '../dom.js';
 import { describePort } from './header.js';
 import { describeInstall } from '../pwa.js';
 import { parseSteps } from '../jog.js';
 import { reportedExtraAxes } from './jog-panel.js';
 import { describeOfflineFallback } from '../server-watch.js';
 import { parseRecentShown } from '../mdi.js';
-import { POSITION_COLOR_PRESETS, MIN_CONTRAST, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
+import { POSITION_COLOR_PRESETS, MIN_CONTRAST, TEXT_COLOR_ROLES, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
 
 /**
  * @brief Picks the step from a new list that is closest to the one selected before.
@@ -59,8 +59,8 @@ export function mountSettingsPanel({
     const offlineHint = $('#offline-fallback-hint', root);
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
-    const positionColorsHint = $('#position-colors-hint', root);
-    const colorChoices = { work: $('#work-color', root), machine: $('#machine-color', root) };
+    const colorModeNotes = $$('.color-mode-note', root);
+    const colorChoices = Object.fromEntries(Object.keys(TEXT_COLOR_ROLES).map((kind) => [kind, $(`#${kind}-color`, root)]));
     const connectionLabel = $('#settings-connection', root);
     const connectionActions = $('#settings-connection-actions', root);
     const disconnectButton = $('#settings-disconnect', root);
@@ -222,26 +222,24 @@ export function mountSettingsPanel({
     }
 
     /**
-     * @brief Builds the color choice for the work or the machine position, for the color mode showing now.
-     * @param kind - 'work' or 'machine'
+     * @brief Builds one color choice (see TEXT_COLOR_ROLES), for the color mode showing now.
+     * @param kind - 'work', 'machine', 'consoleSent', 'consoleInfo' or 'consoleOk'
      */
-    function renderPositionColor(kind) {
+    function renderColorChoice(kind) {
         const s = settings.get();
-        const key = kind === 'work' ? 'workPositionColor' : 'machinePositionColor';
+        const role = TEXT_COLOR_ROLES[kind];
+        const key = role.setting;
         const mode = s.appliedColorMode === 'dark' ? 'dark' : 'light';
         const colors = normalizeModeColors(s[key]);
         const selected = colors[mode];
-        const presets = POSITION_COLOR_PRESETS[kind][mode];
+        const presets = POSITION_COLOR_PRESETS[role.presets][mode];
         const choose = (color) => settings.update({ [key]: { ...colors, [mode]: color } });
-        const name = kind === 'work' ? 'Work position' : 'Machine position';
-
-        const sample = kind === 'work'
-            ? el('span', { class: 'mono color-sample-work', 'aria-hidden': 'true' }, '12.500')
-            : el('span', { class: 'mono color-sample-machine', 'aria-hidden': 'true' }, 'MPos \u2212137.500');
+        const name = role.label;
+        const sample = el('span', { class: `mono color-sample-${kind}`, 'aria-hidden': 'true' }, role.sample);
         const custom = el('input', {
             type: 'color',
             value: selected || (mode === 'dark' ? '#e4e4e4' : '#222222'),
-            'aria-label': `Other color for the ${name.toLowerCase()}`,
+            'aria-label': `Other color for ${name}`,
             title: 'Pick another color'
         });
         custom.addEventListener('change', () => {
@@ -256,7 +254,7 @@ export function mountSettingsPanel({
                 type: 'button',
                 class: 'swatch swatch-default',
                 'aria-pressed': selected === null ? 'true' : 'false',
-                title: 'The normal text color',
+                title: role.defaultTitle,
                 onclick: () => choose(null)
             }, 'Default'),
             ...presets.map((color) => el('button', {
@@ -286,15 +284,18 @@ export function mountSettingsPanel({
     }
 
     /**
-     * @brief Shows the position color choices and which color mode they are for.
+     * @brief Shows the position and message color choices and which color mode they are for.
      */
     function renderPositionColors() {
         const dark = settings.get().appliedColorMode === 'dark';
-        positionColorsHint.textContent = dark
-            ? 'For dark mode, which is showing now. Light mode keeps its own colors.'
-            : 'For light mode, which is showing now. Dark mode keeps its own colors.';
-        renderPositionColor('work');
-        renderPositionColor('machine');
+        for (const note of colorModeNotes) {
+            note.textContent = dark
+                ? 'For dark mode, which is showing now. Light mode keeps its own colors.'
+                : 'For light mode, which is showing now. Dark mode keeps its own colors.';
+        }
+        for (const kind of Object.keys(TEXT_COLOR_ROLES)) {
+            renderColorChoice(kind);
+        }
     }
 
     /**
