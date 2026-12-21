@@ -2,11 +2,82 @@
 
 A simple, touch-friendly UI for [cncjs](https://github.com/cncjs/cncjs) on phones and tablets, for setting up and running jobs on the shop floor.
 
-> **Version 3 is under development on this branch.** It is a rebuild with phone and tablet layouts, light and dark color modes, and support for installing it as an app. It is not ready for use yet.
+> **Version 3 is in alpha.** It is a rebuild with phone and tablet layouts, light and dark color modes, and support for installing it as an app. Try it, and tell us what works and what doesn't: see [Feedback](#feedback).
 >
-> The current release is **v2.0.1**: see the [`v2` branch](https://github.com/cncjs/cncjs-shopfloor-tablet/tree/v2) and the [releases](https://github.com/cncjs/cncjs-shopfloor-tablet/releases).
+> The current stable release is **v2.0.1**: see the [`v2` branch](https://github.com/cncjs/cncjs-shopfloor-tablet/tree/v2) and the [releases](https://github.com/cncjs/cncjs-shopfloor-tablet/releases). `npm install` without a tag still installs v2.
 
-## Developing v3
+## What's in it
+
+- **Two layouts.** On a phone: Jog, Run, MDI and Files as tabs in a bottom bar. On a tablet in landscape: jog and run side by side on one Machine tab, with the other tabs in the header.
+- **Jog.** Work and machine positions with large digits, work offsets G54–G59, step sizes in mm or inches, diagonal buttons, rotary axes A, B and C, and Home, X0 Y0 and zeroing with optional confirmations. Tap a position to set it, or to go to it, with a small calculator.
+- **Run.** Start, pause, resume and stop, progress and time left, feed, spindle and rapid overrides, the modal state, and a top and 3D view of the toolpath. On Grbl it checks the program against the machine's travel.
+- **Files.** Browse the cncjs watch folder, load a program, and upload, rename and delete files.
+- **MDI.** A command line with a G-code keyboard, command history, cncjs macros, and the controller's messages, with Grbl errors and alarms explained.
+- **Settings.** Color mode (follows cncjs, or light, dark or system), position and message colors, jog steps and feeds, confirmations, full screen, and what to show when cncjs can't be reached.
+- **App install.** Over HTTPS it can be installed as an app (PWA). When the cncjs server goes away, it shows an offline page and comes back by itself.
+
+## Requirements
+
+- cncjs **1.14.2** or later. Uploading, renaming and deleting files, and the offline page setting in `.cncrc`, need it.
+- A controller supported by cncjs. The alpha is tested mostly with **Grbl 1.1** and some with Marlin. Smoothieware and TinyG should work but are untested; please report what you find.
+- A current browser: Chrome, Edge, Firefox or Safari on a phone, tablet or desktop.
+
+## Installing
+
+1. Install the alpha on the computer that runs cncjs (e.g. the Raspberry Pi):
+
+   ```bash
+   npm install -g cncjs-shopfloor-tablet@next
+   ```
+
+   Use the same Node.js and npm as cncjs. If global installs need root on your system, use `sudo`.
+
+2. Find where the UI files went, and get a ready-made `.cncrc` entry:
+
+   ```bash
+   cncjs-shopfloor-tablet          # prints the path of the UI files
+   cncjs-shopfloor-tablet --cncrc  # prints a mountPoints entry
+   ```
+
+3. Add the mount point to `.cncrc` in the home folder of the user that runs cncjs. If you already have a `mountPoints` list, add the entry to it:
+
+   ```json
+   {
+     "watchDirectory": "/home/pi/gcode",
+     "mountPoints": [
+       { "route": "/tablet", "target": "/usr/lib/node_modules/cncjs-shopfloor-tablet/src/" }
+     ]
+   }
+   ```
+
+   Use the path that `cncjs-shopfloor-tablet` printed as `target`. `watchDirectory` is the folder the Files tab shows. Instead of `.cncrc` you can also start cncjs with `--mount /tablet:<path>`.
+
+4. Restart cncjs and open `http://<cncjs host>:8000/tablet/` on the phone or tablet.
+
+If cncjs has user accounts enabled, sign in to cncjs first; the tablet UI uses the same session.
+
+To update later, run `npm install -g cncjs-shopfloor-tablet@next` again and reload the page. To go back to v2, run `npm install -g cncjs-shopfloor-tablet@latest`; the mount point stays the same.
+
+### Installing it as an app
+
+Browsers only install a page as an app over HTTPS (or on `localhost`). On a plain `http://<host>:8000` address the UI works in the browser, but has no install option.
+
+Put cncjs behind a reverse proxy with HTTPS, such as [Caddy](https://caddyserver.com), and open the page through it, e.g. `https://cnc-pi/tablet/`. Then use the browser's "Install app" or "Add to home screen", or Settings > App > Install. For a quick test on one tablet you can instead mark the plain address as secure in Chrome or Edge under `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+
+The installed app shows an offline page while the cncjs server can't be reached. It does not cache the UI's files, so an update shows up with a normal reload.
+
+## Known limitations of the alpha
+
+- **No probe wizard yet.** It comes in a later alpha. Use cncjs macros (MDI tab) for probing until then.
+- **Travel check on Grbl only.** The outline of the machine's travel in the toolpath view, and the check whether a program fits, use Grbl's `$130`–`$132` and assume the default homing setup (machine coordinates from `-max` to `0`). Marlin, Smoothieware and TinyG get no outline and no check, because cncjs doesn't read their travel limits.
+- **Files: no folders yet.** You can browse subfolders of the watch folder, but upload, rename and delete work only in the top folder, and folders can't be created or deleted. This needs a change in cncjs.
+- **No G-code listing**, no "start at line" and no pinch zoom in the toolpath view yet.
+
+## Feedback
+
+Please [open an issue](https://github.com/cncjs/cncjs-shopfloor-tablet/issues/new/choose): there are forms for bug reports and for general feedback on the alpha. Tell us your cncjs version, controller and firmware, and the device and browser you use. Screenshots help a lot.
+
+## Developing
 
 v3 has no build step. The browser loads the files in `src/` as they are, so cncjs can serve a working copy directly.
 
@@ -23,11 +94,7 @@ v3 has no build step. The browser loads the files in `src/` as they are, so cncj
 
 3. Restart cncjs and open `http://<host>:8000/tablet/`. After changing a file, reload the page.
 
-### Installing it as an app
-
-The page can be installed as an app (PWA) on phones, tablets and desktops, but browsers only allow that over HTTPS (or on `localhost`). On a plain `http://<host>:8000` address it still works in the browser, but cannot be installed. Put cncjs behind a reverse proxy with HTTPS, such as Caddy, and open the page through it, e.g. `https://cnc-pi/tablet/`. For testing on a tablet you can instead mark the address as secure in Chrome or Edge under `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
-
-When installed, the app shows an offline page while the cncjs server is unreachable and returns to the app by itself when the server is back. It does not cache the app's files, so updates show up with a normal reload.
+Pull requests go to the `next` branch.
 
 ### Tests
 
@@ -43,7 +110,7 @@ To run a single test file: `node --test test/connection.test.js`.
 
 cncjs-shopfloor-tablet was created by cheton; versions 1 and 2 were written mostly by Mitch Bradley. See the [contributors](https://github.com/cncjs/cncjs-shopfloor-tablet/graphs/contributors) for everyone who helped.
 
-Version 3 reuses ideas and code from his [WebUI-tablet-extension](https://github.com/MitchBradley/WebUI-tablet-extension) for FluidNC, and layout ideas from [cncjs-raspi-tablet](https://github.com/chrisrossx/cncjs-raspi-tablet) by chrisrossx.
+Version 3 is written by Thor Schueler. It reuses ideas and code from Mitch Bradley's [WebUI-tablet-extension](https://github.com/MitchBradley/WebUI-tablet-extension) for FluidNC, and layout ideas from [cncjs-raspi-tablet](https://github.com/chrisrossx/cncjs-raspi-tablet) by chrisrossx.
 
 ## License
 
