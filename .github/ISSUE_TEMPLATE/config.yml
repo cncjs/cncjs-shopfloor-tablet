@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: cncjs itself
+    url: https://github.com/cncjs/cncjs/issues
+    about: Problems with the cncjs server or its full web UI belong in the cncjs repository.
