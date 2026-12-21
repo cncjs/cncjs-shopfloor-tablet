@@ -43,6 +43,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // When the cncjs server stays unreachable: 'cncjs' (follow .cncrc
     // connectionRecovery.offlineFallback), 'on' (offline page after 30 s) or 'off'.
     offlineFallback: 'cncjs',
+    // Toolpath preview: 'top' or 'angle'.
+    toolpathView: 'top',
     // Files panel order: 'date' (newest first) or 'name'.
     filesSort: 'date',
     // Ask before Zero buttons change the work offset and before moving to X0 Y0.

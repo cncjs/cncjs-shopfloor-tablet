@@ -167,14 +167,19 @@
                 <span class="grow">No program loaded.</span>
                 <a href="#/files" class="btn">Open Files</a>
             </div>
+            <div id="run-head" class="row" hidden>
+                <span class="grow file-text">
+                    <span id="run-name" class="file-name run-name"></span>
+                    <span id="run-meta" class="label"></span>
+                </span>
+                <button id="run-unload" type="button" class="btn">Unload</button>
+            </div>
+            <div id="run-toolpath" class="card toolpath-card" hidden>
+                <div class="toolpath-canvas"><canvas id="toolpath-canvas" role="img" aria-label="Toolpath preview"></canvas></div>
+                <div id="toolpath-view-seg" class="seg toolpath-views" role="group" aria-label="Toolpath view"></div>
+                <p id="run-stats" class="label toolpath-stats"></p>
+            </div>
             <div id="run-job" class="stack" hidden>
-                <div class="row">
-                    <span class="grow file-text">
-                        <span id="run-name" class="file-name run-name"></span>
-                        <span id="run-meta" class="label"></span>
-                    </span>
-                    <button id="run-unload" type="button" class="btn">Unload</button>
-                </div>
                 <div id="run-hold" class="banner warn stack" role="status" hidden>
                     <strong id="run-hold-title"></strong>
                     <span id="run-hold-message" class="mono"></span>

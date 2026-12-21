@@ -86,7 +86,7 @@ async function boot() {
     const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token });
     mountJogPanel({ model, connection, settings, confirm });
     mountFilesPanel({ model, connection, settings, router, confirm, api });
-    mountRunPanel({ model, connection, confirm });
+    mountRunPanel({ model, connection, confirm, settings });
     // The offline page: follows .cncrc connectionRecovery.offlineFallback unless this device says otherwise.
     // cncjs's setting is read now, while the server is up; it is needed when the server is gone.
     let cncjsOfflineFallback = null;

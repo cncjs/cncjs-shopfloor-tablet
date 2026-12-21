@@ -7,6 +7,9 @@
 import { $, $$, el } from '../dom.js';
 import { formatSize } from '../files.js';
 import { createDragSlider } from './drag-slider.js';
+import { createToolpathView } from './toolpath-view.js';
+import { parseProgram, checkFit, grblTravel } from '../toolpath.js';
+import { displayUnits, MM_PER_INCH } from '../jog.js';
 import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuration, jobProgress, describeHold, modalLine } from '../run.js';
 
 /**
@@ -38,14 +41,50 @@ export function progressText(sender, workflow) {
 }
 
 /**
+ * @brief Describes the program's size and whether it fits, e.g.
+ * '120.0 × 80.0 mm, Z −3.00 to 5.00 · fits the machine'.
+ * @param parsed - the parseProgram() result
+ * @param fit - the checkFit() result, or null when unknown
+ * @param units - display units, 'mm' or 'in'
+ * @return { text, fitText, fits } (fitText empty when unknown)
+ */
+export function describeProgramSize(parsed, fit, units) {
+    const box = parsed?.cutBounds || parsed?.bounds;
+    if (!box) {
+        return { text: 'No moves', fitText: '', fits: null };
+    }
+    const k = units === 'in' ? 1 / MM_PER_INCH : 1;
+    const d = units === 'in' ? 3 : 1;
+    const n = (v) => (v * k).toFixed(units === 'in' ? 3 : 2).replace('-', '\u2212');
+    const text = `${((box.max.x - box.min.x) * k).toFixed(d)} × ${((box.max.y - box.min.y) * k).toFixed(d)} ${units}, Z ${n(box.min.z)} to ${n(box.max.z)}`;
+    if (!fit) {
+        return { text, fitText: '', fits: null };
+    }
+    if (fit.fits) {
+        return { text, fitText: 'fits the machine', fits: true };
+    }
+    const worst = fit.over.reduce((a, b) => (b.by > a.by ? b : a));
+    const more = fit.over.length > 1 ? ` (and ${fit.over.length - 1} more)` : '';
+    return { text, fitText: `${worst.axis} runs ${(worst.by * k).toFixed(d)} ${units} past the ${worst.side}${worst.axis} travel${more}`, fits: false };
+}
+
+/**
  * @brief Connects the Run panel.
  * @param options.model - the machine model
  * @param options.connection - the cncjs connection
  * @param options.confirm - the confirmation sheet, for resuming after a tool change or an error
+ * @param options.settings - the settings store (toolpathView)
  * @param options.root - the document
  */
-export function mountRunPanel({ model, connection, confirm, root = document }) {
+export function mountRunPanel({ model, connection, confirm, settings, root = document }) {
     const empty = $('#run-empty', root);
+    const head = $('#run-head', root);
+    const toolpathCard = $('#run-toolpath', root);
+    const viewSeg = $('#toolpath-view-seg', root);
+    const stats = $('#run-stats', root);
+    const toolpath = createToolpathView($('#toolpath-canvas', root), { win: root.defaultView });
+    let parsedText = null;
+    let parsed = null;
     const job = $('#run-job', root);
     const name = $('#run-name', root);
     const meta = $('#run-meta', root);
@@ -132,6 +171,18 @@ export function mountRunPanel({ model, connection, confirm, root = document }) {
         const controls = current();
         empty.hidden = gcode.loaded;
         job.hidden = !gcode.loaded;
+        head.hidden = !gcode.loaded;
+        toolpathCard.hidden = !gcode.loaded;
+
+        // Read the program once per load.
+        const text = gcode.loaded ? gcode.text : null;
+        if (text !== parsedText) {
+            parsedText = text;
+            parsed = text ? parseProgram(text) : null;
+            toolpath.setProgram(parsed);
+            renderToolpathInfo();
+        }
+        toolpath.setProgress(workflow.state === 'idle' && !(sender.finishTime > 0) ? 0 : sender.received);
 
         name.textContent = gcode.name;
         name.title = gcode.name;
@@ -191,7 +242,51 @@ export function mountRunPanel({ model, connection, confirm, root = document }) {
             button.setAttribute('aria-pressed', machine.overrides.rapid === Number(button.dataset.level) ? 'true' : 'false');
         }
         modal.textContent = connected ? modalLine(machine) : '';
+        const w = machine.wpos;
+        toolpath.setTool(connected && w ? { x: Number(w.x) || 0, y: Number(w.y) || 0, z: Number(w.z) || 0 } : null);
+        renderToolpathInfo();
         renderJob();
+    }
+
+    /**
+     * @brief Shows the machine travel in the preview and the size and fit line.
+     */
+    function renderToolpathInfo() {
+        const { machine, settings: controllerSettings, connection: conn } = model.get();
+        const travel = conn.status === 'open' && conn.controllerType === 'Grbl' ? grblTravel(controllerSettings) : null;
+        let workOffset = null;
+        if (travel && machine.hasWorkPosition && machine.mpos && machine.wpos) {
+            workOffset = {};
+            for (const axis of ['x', 'y', 'z']) {
+                workOffset[axis] = Number(machine.mpos[axis]) - Number(machine.wpos[axis]);
+            }
+        }
+        toolpath.setTravel(travel && workOffset ? {
+            min: { x: -travel.x - workOffset.x, y: -travel.y - workOffset.y },
+            max: { x: -workOffset.x, y: -workOffset.y }
+        } : null);
+        if (!parsed) {
+            stats.replaceChildren();
+            return;
+        }
+        const fit = travel && workOffset ? checkFit(parsed.bounds, { travel, workOffset }) : null;
+        const { text, fitText, fits } = describeProgramSize(parsed, fit, displayUnits(machine.modal));
+        stats.replaceChildren(text, ...(fitText ? [' · ', el('span', { class: fits ? 'fits' : 'over' }, fitText)] : []));
+        stats.title = fit === null ? 'Whether it fits is shown for Grbl, from $130–$132 and the work offset, assuming the machine has been homed.' : '';
+    }
+
+    /**
+     * @brief Shows the Top / Angle switch.
+     */
+    function renderView() {
+        const current = settings.get().toolpathView;
+        toolpath.setView(current);
+        viewSeg.replaceChildren(...[['top', 'Top'], ['angle', '3D']].map(([value, label]) => el('button', {
+            type: 'button',
+            'aria-pressed': current === value ? 'true' : 'false',
+            title: value === 'top' ? 'View from the top' : 'View at an angle',
+            onclick: () => settings.update({ toolpathView: value })
+        }, label)));
     }
 
     // Built once; status reports only change their state, so a tap is never lost to a rebuild.
@@ -203,6 +298,9 @@ export function mountRunPanel({ model, connection, confirm, root = document }) {
     }, `${level}%`)));
 
     model.subscribe(['gcode', 'sender', 'workflow', 'connection'], renderJob);
+    model.subscribe(['settings'], renderToolpathInfo);
+    settings.subscribe(renderView);
+    renderView();
     model.subscribe(['machine', 'connection'], renderMachine);
     renderMachine();
 }

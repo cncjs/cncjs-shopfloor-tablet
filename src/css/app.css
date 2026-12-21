@@ -1165,11 +1165,15 @@ dialog.sheet::backdrop {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-auto-rows: min-content;
         column-gap: 16px;
-        row-gap: 8px;
+        row-gap: 6px;
     }
 
     [data-layout="phone"] .run-panel > * {
         grid-column: 1;
+    }
+
+    [data-layout="phone"] .run-panel {
+        grid-template-rows: auto auto auto auto minmax(0, 1fr);
     }
 
     [data-layout="phone"] .run-panel > .run-modal {
@@ -1177,8 +1181,18 @@ dialog.sheet::backdrop {
         grid-row: 1;
     }
 
+    [data-layout="phone"] .run-panel > .toolpath-card {
+        grid-column: 2;
+        grid-row: 2 / -1;
+        min-height: 0;
+    }
+
+    [data-layout="phone"] .toolpath-canvas {
+        min-height: 120px;
+    }
+
     [data-layout="phone"] #run-job {
-        gap: 8px;
+        gap: 6px;
     }
 
     [data-layout="phone"] #run-unload {
@@ -1215,6 +1229,62 @@ dialog.sheet::backdrop {
     [data-layout="phone"] .drag-thumb {
         top: -4px;
     }
+}
+
+/* ---------- Toolpath preview ---------- */
+
+.toolpath-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.toolpath-canvas {
+    position: relative;
+    flex: 1;
+    min-height: 160px;
+}
+
+.toolpath-canvas > canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+}
+
+.toolpath-views {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+}
+
+.toolpath-views > button {
+    min-height: 32px;
+}
+
+.toolpath-stats {
+    margin: 0;
+    padding: 6px 12px 8px;
+    border-top: 1px solid var(--border);
+}
+
+.toolpath-stats .over {
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.toolpath-stats .fits {
+    color: var(--ok);
+}
+
+/* The preview takes the height left over on a phone and in the tablet's Run column. */
+.run-panel {
+    min-height: 100%;
+}
+
+.run-panel > .toolpath-card {
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 /* ---------- Drag-only slider (see drag-slider.js) ---------- */
