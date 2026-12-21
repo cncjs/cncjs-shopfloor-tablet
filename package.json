@@ -1,6 +1,6 @@
 {
   "name": "cncjs-shopfloor-tablet",
-  "version": "3.0.0-alpha.0",
+  "version": "3.0.0-alpha.1",
   "description": "A simple, touch-friendly UI for cncjs on phones and tablets, for setting up and running jobs on the shop floor.",
   "homepage": "https://github.com/cncjs/cncjs-shopfloor-tablet",
   "bugs": "https://github.com/cncjs/cncjs-shopfloor-tablet/issues",
@@ -11,11 +11,18 @@
   "author": "Thor Schueler (https://github.com/thor-schueler)",
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "cncjs-shopfloor-tablet": "bin/cncjs-shopfloor-tablet.js"
+  },
   "files": [
+    "bin/",
     "src/"
   ],
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "tag": "next"
   },
   "scripts": {
     "test": "node --test test/*.test.js"

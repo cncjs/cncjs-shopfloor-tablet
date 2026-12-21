@@ -21,7 +21,7 @@ import { createOfflineFallback, readCncjsOfflineFallback } from './server-watch.
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
 
-export const VERSION = '3.0.0-alpha.0';
+export const VERSION = '3.0.0-alpha.1'; // keep in step with package.json (test/package.test.js)
 
 /**
  * @brief Shows a message that stops the app, e.g. when the server cannot be reached.
