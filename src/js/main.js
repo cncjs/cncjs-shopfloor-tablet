@@ -16,6 +16,7 @@ import { mountJogPanel } from './views/jog-panel.js';
 import { createConfirm } from './views/confirm.js';
 import { mountFilesPanel } from './views/files-panel.js';
 import { mountRunPanel } from './views/run-panel.js';
+import { createOfflineFallback, readCncjsOfflineFallback } from './server-watch.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
 
@@ -86,7 +87,21 @@ async function boot() {
     mountJogPanel({ model, connection, settings, confirm });
     mountFilesPanel({ model, connection, settings, router, confirm, api });
     mountRunPanel({ model, connection, confirm });
-    mountSettingsPanel({ model, connection, settings, installer, fullscreen, version: VERSION });
+    // The offline page: follows .cncrc connectionRecovery.offlineFallback unless this device says otherwise.
+    // cncjs's setting is read now, while the server is up; it is needed when the server is gone.
+    let cncjsOfflineFallback = null;
+    const isControlled = () => Boolean(window.navigator.serviceWorker?.controller);
+    const offline = { getCncjsValue: () => cncjsOfflineFallback, isControlled };
+    mountSettingsPanel({ model, connection, settings, installer, fullscreen, offline, version: VERSION });
+    readCncjsOfflineFallback('/').then((value) => {
+        cncjsOfflineFallback = value;
+        settings.update({}); // refresh the explanation in Settings
+    });
+    createOfflineFallback({
+        model, settings, isControlled,
+        getCncjsValue: () => cncjsOfflineFallback,
+        reload: () => window.location.reload()
+    });
 
     let previousStatus = model.get().connection.status;
     model.subscribe(['connection'], (conn) => {

@@ -1380,3 +1380,13 @@ dialog.sheet::backdrop {
     opacity: 0;
     cursor: pointer;
 }
+
+/* A segmented choice on its own line in a settings row, buttons sharing the width. */
+.seg.seg-fill {
+    flex-basis: 100%;
+}
+
+.seg.seg-fill > button {
+    flex: 1;
+    white-space: nowrap;
+}

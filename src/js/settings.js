@@ -40,6 +40,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     // Colors of the work and machine positions per color mode; null is the normal text color.
     workPositionColor: { dark: null, light: null },
     machinePositionColor: { dark: null, light: null },
+    // When the cncjs server stays unreachable: 'cncjs' (follow .cncrc
+    // connectionRecovery.offlineFallback), 'on' (offline page after 30 s) or 'off'.
+    offlineFallback: 'cncjs',
     // Files panel order: 'date' (newest first) or 'name'.
     filesSort: 'date',
     // Ask before Zero buttons change the work offset and before moving to X0 Y0.

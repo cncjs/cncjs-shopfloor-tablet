@@ -1,7 +1,7 @@
 /*
  * Settings panel: color mode, position colors, axes, jogging (step sizes, feeds, diagonal
  * buttons, confirmations), the connection (Disconnect, Close port,
- * Connect automatically), full screen and installing.
+ * Connect automatically), full screen, the offline page and installing.
  */
 
 import { $, el } from '../dom.js';
@@ -9,6 +9,7 @@ import { describePort } from './header.js';
 import { describeInstall } from '../pwa.js';
 import { parseSteps } from '../jog.js';
 import { reportedExtraAxes } from './jog-panel.js';
+import { describeOfflineFallback } from '../server-watch.js';
 import { POSITION_COLOR_PRESETS, MIN_CONTRAST, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
 
 /**
@@ -45,10 +46,16 @@ const COLOR_MODE_CHOICES = [
  * @param options.settings - the settings store
  * @param options.installer - the installer from createInstaller()
  * @param options.fullscreen - the full screen controller from createFullscreen()
+ * @param options.offline - { getCncjsValue(), isControlled() } for the offline page choice
  * @param options.version - the version of this UI, shown at the bottom
  * @param options.root - the document
  */
-export function mountSettingsPanel({ model, connection, settings, installer, fullscreen, version, root = document }) {
+export function mountSettingsPanel({
+    model, connection, settings, installer, fullscreen, version,
+    offline = { getCncjsValue: () => null, isControlled: () => false }, root = document
+}) {
+    const offlineSeg = $('#offline-fallback-seg', root);
+    const offlineHint = $('#offline-fallback-hint', root);
     const colorSeg = $('#color-mode-seg', root);
     const colorHint = $('#color-mode-hint', root);
     const positionColorsHint = $('#position-colors-hint', root);
@@ -134,6 +141,21 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
         }
         renderJogging();
     });
+
+    /**
+     * @brief Shows the choice for an unreachable server and what it means here.
+     */
+    function renderOfflineFallback() {
+        const setting = settings.get().offlineFallback;
+        offlineSeg.replaceChildren(...[['cncjs', 'Like cncjs'], ['on', 'Offline page'], ['off', 'Stay open']].map(([value, label]) => el('button', {
+            type: 'button',
+            'aria-pressed': setting === value ? 'true' : 'false',
+            onclick: () => settings.update({ offlineFallback: value })
+        }, label)));
+        offlineHint.textContent = describeOfflineFallback({
+            setting, cncjsValue: offline.getCncjsValue(), controlled: offline.isControlled()
+        });
+    }
 
     /**
      * @brief Shows the axes beyond X, Y and Z that the controller reports, each with a switch to hide it.
@@ -328,6 +350,7 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     settings.subscribe(renderFullscreen);
     settings.subscribe(renderJogging);
     settings.subscribe(renderAxes);
+    settings.subscribe(renderOfflineFallback);
     model.subscribe(['machine', 'connection'], renderAxes);
     installer.subscribe(renderInstall);
     renderInstall();
@@ -338,5 +361,6 @@ export function mountSettingsPanel({ model, connection, settings, installer, ful
     renderFullscreen();
     renderJogging();
     renderAxes();
+    renderOfflineFallback();
     renderConnection();
 }
