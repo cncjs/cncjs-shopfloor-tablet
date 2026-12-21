@@ -51,3 +51,12 @@ test('the progress line reads ready, running and finished', async () => {
         'Line 1,734 of 4,812 · 12:04 · ≈ 21:30 left');
     assert.equal(progressText({ total: 10, received: 10, startTime: 1000, finishTime: 61_000 }, 'idle'), 'Finished in 1:00');
 });
+
+test('override targets become a reset followed by steps', async () => {
+    const { overrideSteps } = await import('../src/js/run.js');
+    assert.deepEqual(overrideSteps(100), [0]);
+    assert.deepEqual(overrideSteps(135), [0, 10, 10, 10, 1, 1, 1, 1, 1]);
+    assert.deepEqual(overrideSteps(75), [0, -10, -10, -1, -1, -1, -1, -1]);
+    assert.deepEqual(overrideSteps(500), [0, ...Array(10).fill(10)], 'clamped to 200');
+    assert.deepEqual(overrideSteps(1), [0, ...Array(9).fill(-10)], 'clamped to 10');
+});

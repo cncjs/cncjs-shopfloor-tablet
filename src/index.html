@@ -204,19 +204,17 @@
             </div>
             <section class="card card-padded overrides" aria-label="Overrides">
                 <div class="override-row" data-override="feed">
-                    <span class="label grow">Feed</span>
-                    <button type="button" class="btn" data-step="-10" aria-label="Feed override down 10%">−</button>
-                    <button type="button" class="btn override-value mono" data-step="0" title="Back to 100%" aria-label="Feed override, tap for 100%">100%</button>
-                    <button type="button" class="btn" data-step="10" aria-label="Feed override up 10%">+</button>
+                    <span class="label override-label">Feed</span>
+                    <div class="override-slider"></div>
+                    <button type="button" class="btn override-value mono" title="Back to 100%" aria-label="Feed override, tap for 100%">100%</button>
                 </div>
                 <div class="override-row" data-override="spindle">
-                    <span class="label grow">Spindle</span>
-                    <button type="button" class="btn" data-step="-10" aria-label="Spindle override down 10%">−</button>
-                    <button type="button" class="btn override-value mono" data-step="0" title="Back to 100%" aria-label="Spindle override, tap for 100%">100%</button>
-                    <button type="button" class="btn" data-step="10" aria-label="Spindle override up 10%">+</button>
+                    <span class="label override-label">Spindle</span>
+                    <div class="override-slider"></div>
+                    <button type="button" class="btn override-value mono" title="Back to 100%" aria-label="Spindle override, tap for 100%">100%</button>
                 </div>
                 <div class="override-row">
-                    <span class="label grow">Rapid</span>
+                    <span class="label override-label">Rapid</span>
                     <div id="run-rapid" class="seg mono" role="group" aria-label="Rapid override"></div>
                 </div>
             </section>

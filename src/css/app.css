@@ -1095,14 +1095,18 @@ dialog.sheet::backdrop {
     gap: 8px;
 }
 
-.override-row > .btn {
-    min-width: 48px;
-    padding: 0 10px;
-    font-size: 18px;
+.override-label {
+    width: 56px;
+    flex-shrink: 0;
+}
+
+.override-row > .seg {
+    margin-left: auto;
 }
 
 .override-row > .override-value {
     min-width: 72px;
+    padding: 0 8px;
     font-size: 15px;
 }
 
@@ -1115,24 +1119,152 @@ dialog.sheet::backdrop {
     overflow-wrap: anywhere;
 }
 
-/* A phone on its side: the job on the left, overrides and modal state on the right. */
+/*
+ * A phone on its side: job, buttons and overrides on the left, kept
+ * compact; the right half is for the modal line and the toolpath.
+ */
 @media (orientation: landscape) {
     [data-layout="phone"] .run-panel {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
-        grid-template-areas:
-            "job overrides"
-            "job modal";
+        grid-auto-rows: min-content;
         column-gap: 16px;
         row-gap: 8px;
-        align-items: start;
     }
 
-    [data-layout="phone"] #run-empty,
-    [data-layout="phone"] #run-job { grid-area: job; }
-    [data-layout="phone"] .run-panel .overrides { grid-area: overrides; }
-    [data-layout="phone"] .run-modal { grid-area: modal; }
+    [data-layout="phone"] .run-panel > * {
+        grid-column: 1;
+    }
+
+    [data-layout="phone"] .run-panel > .run-modal {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    [data-layout="phone"] #run-job {
+        gap: 8px;
+    }
+
+    [data-layout="phone"] #run-unload {
+        min-height: 34px;
+    }
+
+    [data-layout="phone"] .run-panel .btn.large {
+        min-height: 44px;
+    }
+
+    [data-layout="phone"] .run-panel .overrides {
+        gap: 2px;
+        padding: 4px 12px;
+    }
+
+    [data-layout="phone"] .override-row .btn,
+    [data-layout="phone"] .override-row .seg > button {
+        min-height: 34px;
+    }
+
+    [data-layout="phone"] .drag-track {
+        height: 36px;
+    }
+
+    [data-layout="phone"] .drag-track::before,
+    [data-layout="phone"] .drag-fill {
+        top: 15px;
+    }
+
+    [data-layout="phone"] .drag-mark {
+        top: 9px;
+    }
+
+    [data-layout="phone"] .drag-thumb {
+        top: -4px;
+    }
+}
+
+/* ---------- Drag-only slider (see drag-slider.js) ---------- */
+
+.drag-slider {
+    flex: 1;
+    min-width: 0;
+    padding: 0 18px;
+    border-radius: 10px;
+    outline-offset: 2px;
+}
+
+.drag-track {
+    position: relative;
+    height: 44px;
+}
+
+/* The rail, centered in the 44px track. */
+.drag-track::before {
+    position: absolute;
+    top: 19px;
+    right: 0;
+    left: 0;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    content: "";
+}
+
+.drag-fill {
+    position: absolute;
+    top: 19px;
+    left: 0;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--accent);
+}
+
+.drag-mark {
+    position: absolute;
+    top: 13px;
+    width: 2px;
+    height: 18px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--muted);
+}
+
+/* 44px to grab, 28px to see. */
+.drag-thumb {
+    position: absolute;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    touch-action: none;
+    cursor: grab;
+}
+
+.drag-thumb::after {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+    content: "";
+}
+
+.drag-slider.dragging .drag-thumb {
+    cursor: grabbing;
+}
+
+.drag-slider.dragging .drag-thumb::after {
+    background: var(--accent);
+}
+
+.drag-slider[aria-disabled="true"] {
+    opacity: .5;
+}
+
+.drag-slider[aria-disabled="true"] .drag-thumb {
+    cursor: default;
 }
 
 /* ---------- Position color choice (Settings) ---------- */

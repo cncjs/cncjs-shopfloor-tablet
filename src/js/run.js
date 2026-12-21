@@ -13,6 +13,28 @@ import { ACTIVE_STATE } from './controller-state.js';
 /** Overrides the controllers take: feed and spindle in steps of ±10 / ±1 (0 = 100%), rapid as a level. */
 export const RAPID_LEVELS = Object.freeze([25, 50, 100]);
 
+/** The slider range for feed and spindle (Grbl's limits) and its step. */
+export const OVERRIDE_RANGE = Object.freeze({ min: 10, max: 200, step: 5 });
+
+/**
+ * @brief Works out the override commands that reach a target value.
+ *
+ * cncjs cannot set an override to a value, only step it (±10, ±1) or reset
+ * it to 100% (0). Starting with a reset makes the result independent of the
+ * last reported value, which may be stale.
+ *
+ * @param target - the wanted percentage
+ * @return the values to send with feedOverride / spindleOverride, e.g. 135 → [0, 10, 10, 10, 1, 1, 1, 1, 1]
+ */
+export function overrideSteps(target) {
+    const value = Math.round(Math.min(OVERRIDE_RANGE.max, Math.max(OVERRIDE_RANGE.min, Number(target) || 100)));
+    const diff = value - 100;
+    const sign = Math.sign(diff);
+    const tens = Math.floor(Math.abs(diff) / 10);
+    const ones = Math.abs(diff) % 10;
+    return [0, ...Array(tens).fill(10 * sign), ...Array(ones).fill(sign)];
+}
+
 /**
  * @brief Tells which job buttons can be used now.
  * @param options.connected - whether the port is open

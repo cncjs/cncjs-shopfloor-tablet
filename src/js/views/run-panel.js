@@ -6,7 +6,8 @@
 
 import { $, $$, el } from '../dom.js';
 import { formatSize } from '../files.js';
-import { RAPID_LEVELS, jobControls, formatDuration, jobProgress, describeHold, modalLine } from '../run.js';
+import { createDragSlider } from './drag-slider.js';
+import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuration, jobProgress, describeHold, modalLine } from '../run.js';
 
 /**
  * @brief Formats a whole number with thousands separators.
@@ -92,11 +93,35 @@ export function mountRunPanel({ model, connection, confirm, root = document }) {
         }
     });
 
+    // Feed and spindle sliders. A released slider shows its target until the
+    // controller reports it (or two seconds pass), so it does not jump back.
+    const overrides = {};
     for (const row of $$('[data-override]', root)) {
-        const command = row.dataset.override === 'feed' ? 'feedOverride' : 'spindleOverride';
-        for (const button of $$('button[data-step]', row)) {
-            button.addEventListener('click', () => connection.command(command, Number(button.dataset.step)));
-        }
+        const kind = row.dataset.override;
+        const command = kind === 'feed' ? 'feedOverride' : 'spindleOverride';
+        const valueButton = $('.override-value', row);
+        const entry = { valueButton, pending: null };
+        const send = (target) => {
+            entry.pending = { value: target, until: Date.now() + 2000 };
+            for (const step of overrideSteps(target)) {
+                connection.command(command, step);
+            }
+            renderMachine();
+        };
+        entry.slider = createDragSlider({
+            label: `${kind === 'feed' ? 'Feed' : 'Spindle'} override`,
+            ...OVERRIDE_RANGE,
+            mark: 100,
+            format: (v) => `${v}%`,
+            onInput: (v) => {
+                valueButton.textContent = `${v}%`;
+                valueButton.classList.toggle('changed', v !== 100);
+            },
+            onCommit: send
+        });
+        $('.override-slider', row).replaceWith(entry.slider.element);
+        valueButton.addEventListener('click', () => send(100));
+        overrides[kind] = entry;
     }
 
     /**
@@ -146,14 +171,20 @@ export function mountRunPanel({ model, connection, confirm, root = document }) {
     function renderMachine() {
         const { machine, connection: conn } = model.get();
         const connected = conn.status === 'open';
-        for (const row of $$('[data-override]', root)) {
-            const value = machine.overrides[row.dataset.override];
-            const valueButton = $('.override-value', row);
-            valueButton.textContent = `${value}%`;
-            valueButton.classList.toggle('changed', value !== 100);
-            for (const button of $$('button', row)) {
-                button.disabled = !connected;
+        for (const [kind, entry] of Object.entries(overrides)) {
+            const reported = machine.overrides[kind];
+            if (entry.pending && (reported === entry.pending.value || Date.now() > entry.pending.until)) {
+                entry.pending = null;
             }
+            entry.slider.setDisabled(!connected);
+            entry.valueButton.disabled = !connected;
+            if (entry.slider.dragging()) {
+                continue;
+            }
+            const value = entry.pending ? entry.pending.value : reported;
+            entry.slider.setValue(value);
+            entry.valueButton.textContent = `${value}%`;
+            entry.valueButton.classList.toggle('changed', value !== 100);
         }
         for (const button of rapidSeg.children) {
             button.disabled = !connected;
