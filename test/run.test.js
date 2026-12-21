@@ -35,13 +35,21 @@ test('hold reasons explain the pause; tool changes and errors ask before resumin
     assert.equal(describeHold(null).title, 'Paused');
 });
 
-test('the modal line lists the active groups, spindle, tool and feed', () => {
+test('the modal line follows $G: motion, groups, spindle and coolant, T, F, S', () => {
     assert.equal(modalLine({
         modal: { motion: 'G1', wcs: 'G54', plane: 'G17', units: 'G21', distance: 'G90', feedrate: 'G94', spindle: 'M3', coolant: 'M9' },
         tool: 1, spindle: 12000, feedrate: 600
-    }), 'G54 G17 G21 G90 G94 · M3 S12000 · T1 F600');
-    assert.equal(modalLine({ modal: { wcs: 'G55', spindle: 'M5', coolant: 'M8' }, tool: '', spindle: 0, feedrate: 0 }), 'G55 · M5 M8');
+    }), 'G1 G54 G17 G21 G90 G94 · M3 M9 · T1 F600 S12000');
+    assert.equal(modalLine({ modal: { motion: 'G0', wcs: 'G55', spindle: 'M5', coolant: ['M7', 'M8'] }, tool: '', spindle: 0, feedrate: 0 }),
+        'G0 G55 · M5 M7 M8 · F0 S0');
     assert.equal(modalLine({}), '');
+});
+
+test('the actual feed and speed show only while the machine moves', async () => {
+    const { actualLine } = await import('../src/js/run.js');
+    assert.equal(actualLine({ activeState: 'Run', actualFeedrate: 540, actualSpindle: 12000 }), 'F540 S12000');
+    assert.equal(actualLine({ activeState: 'Idle', actualFeedrate: 0, actualSpindle: 0 }), '');
+    assert.equal(actualLine({ activeState: 'Run', actualFeedrate: null }), '');
 });
 
 test('the progress line reads ready, running and finished', async () => {

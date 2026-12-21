@@ -1100,6 +1100,34 @@ dialog.sheet::backdrop {
     gap: 12px;
 }
 
+/* Modal state: a compact card with a label, the $G line, and what the machine does now. */
+.modal-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 8px 12px;
+}
+
+.modal-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.modal-line {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+[data-layout="phone"] .modal-line {
+    font-size: 13px;
+}
+
+.modal-actual:empty {
+    display: none;
+}
+
 .run-name {
     font-weight: 600;
 }
@@ -1150,11 +1178,6 @@ dialog.sheet::backdrop {
     color: var(--warn);
 }
 
-.run-modal {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
 /*
  * A phone on its side: job, buttons and overrides on the left, kept
  * compact; the right half is for the modal line and the toolpath.
@@ -1176,10 +1199,16 @@ dialog.sheet::backdrop {
         grid-template-rows: auto auto auto auto minmax(0, 1fr);
     }
 
-    [data-layout="phone"] .run-panel > .run-modal {
+    [data-layout="phone"] .run-panel > .modal-card {
         grid-column: 2;
         grid-row: 1;
+        padding: 4px 10px;
     }
+
+    /* One short line, so the left column does not get pushed down. */
+    [data-layout="phone"] .modal-card .modal-label { display: none; }
+    [data-layout="phone"] .modal-card .modal-line,
+    [data-layout="phone"] .modal-card .modal-actual { font-size: 12px; }
 
     [data-layout="phone"] .run-panel > .toolpath-card {
         grid-column: 2;
@@ -1638,4 +1667,8 @@ dialog.sheet::backdrop {
 .seg.seg-fill > button {
     flex: 1;
     white-space: nowrap;
+}
+
+.toolpath-stats:empty {
+    display: none;
 }

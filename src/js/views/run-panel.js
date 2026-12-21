@@ -10,7 +10,7 @@ import { createDragSlider } from './drag-slider.js';
 import { createToolpathView } from './toolpath-view.js';
 import { parseProgram, checkFit, grblTravel } from '../toolpath.js';
 import { displayUnits, MM_PER_INCH } from '../jog.js';
-import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuration, jobProgress, describeHold, modalLine } from '../run.js';
+import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuration, jobProgress, describeHold, modalLine, actualLine } from '../run.js';
 
 /**
  * @brief Formats a whole number with thousands separators.
@@ -103,6 +103,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     const stopButton = $('#run-stop', root);
     const rapidSeg = $('#run-rapid', root);
     const modal = $('#run-modal', root);
+    const actual = $('#run-actual', root);
 
     /**
      * @brief Returns the state the buttons depend on.
@@ -173,7 +174,8 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
         empty.hidden = gcode.loaded;
         job.hidden = !gcode.loaded;
         head.hidden = !gcode.loaded;
-        toolpathCard.hidden = !gcode.loaded;
+        // The preview stays without a program: the tool, origin and travel help when jogging by hand.
+        toolpathCard.hidden = false;
 
         // Read the program once per load.
         const text = gcode.loaded ? gcode.text : null;
@@ -242,7 +244,8 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
             button.disabled = !connected;
             button.setAttribute('aria-pressed', machine.overrides.rapid === Number(button.dataset.level) ? 'true' : 'false');
         }
-        modal.textContent = connected ? modalLine(machine) : '';
+        modal.textContent = connected ? (modalLine(machine) || 'Waiting for the controller…') : '';
+        actual.textContent = connected && actualLine(machine) ? `now ${actualLine(machine)}` : '';
         const w = machine.wpos;
         toolpath.setTool(connected && w ? { x: Number(w.x) || 0, y: Number(w.y) || 0, z: Number(w.z) || 0 } : null);
         renderToolpathInfo();

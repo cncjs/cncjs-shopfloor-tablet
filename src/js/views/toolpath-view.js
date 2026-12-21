@@ -1,7 +1,8 @@
 /*
  * The toolpath preview: a canvas showing the loaded program from the top or
  * at an angle, what is already cut, the tool, the work origin and, when
- * known, the machine's travel.
+ * known, the machine's travel. Without a program it still shows the tool,
+ * the origin and the travel, which helps when jogging by hand.
  *
  * The views follow Mitch Bradley's tablet displayer (WebUI-tablet-extension,
  * MIT): a top view and an oblique view (x' = 0.707x + 0.707y,
@@ -14,6 +15,9 @@
  * cuts still to do --accent, cuts done --ok, rapids dashed --muted, machine
  * travel dashed --border, work origin --warn, tool --danger.
  */
+
+/** Without a program, the view shows at least this many mm around the origin and the tool. */
+const MIN_EMPTY_SIZE = 150;
 
 const VIEWS = {
     top: (x, y) => [x, y],
@@ -68,6 +72,17 @@ export function createToolpathView(canvas, { win = globalThis.window } = {}) {
     }
 
     /**
+     * @brief Tells whether a point is inside the canvas with some margin.
+     * @param p - { x, y, z } in work coordinates
+     * @return true when visible
+     */
+    function isVisible(p) {
+        const [px, py] = toPixel(p.x, p.y, p.z);
+        const margin = 8 * transform.ratio;
+        return px >= margin && py >= margin && px <= canvas.width - margin && py <= canvas.height - margin;
+    }
+
+    /**
      * @brief Sizes the canvases to the parent and fits the drawing into them.
      * @return false when there is no room or nothing to draw
      */
@@ -84,13 +99,28 @@ export function createToolpathView(canvas, { win = globalThis.window } = {}) {
         }
         canvas.style.width = `${box.width}px`;
         canvas.style.height = `${box.height}px`;
-        if (!program?.bounds || box.width < 10 || box.height < 10) {
+        const hasMoves = Boolean(program?.bounds);
+        if ((program && !hasMoves) || (!program && !tool && !travel) || box.width < 10 || box.height < 10) {
             transform = null;
             return false;
         }
 
-        // The box to fit: the program, the origin, and the machine travel if known.
-        const { min, max } = program.bounds;
+        // The box to fit: the program (or, without one, a minimum area around the origin
+        // and the tool), the origin, the tool, and the travel when it matters.
+        let min;
+        let max;
+        if (hasMoves) {
+            ({ min, max } = program.bounds);
+        } else {
+            const t = tool || { x: 0, y: 0, z: 0 };
+            min = { x: Math.min(0, t.x), y: Math.min(0, t.y), z: Math.min(0, t.z) };
+            max = { x: Math.max(0, t.x), y: Math.max(0, t.y), z: Math.max(0, t.z) };
+            for (const axis of ['x', 'y']) {
+                const grow = Math.max(0, MIN_EMPTY_SIZE - (max[axis] - min[axis])) / 2;
+                min[axis] -= grow;
+                max[axis] += grow;
+            }
+        }
         const corners = [];
         for (const x of [min.x, max.x, 0]) {
             for (const y of [min.y, max.y, 0]) {
@@ -99,9 +129,15 @@ export function createToolpathView(canvas, { win = globalThis.window } = {}) {
                 }
             }
         }
-        // The travel joins the fit only when the program leaves it, so the problem shows;
-        // otherwise a small program would shrink to a corner of the machine.
-        const outside = travel && (min.x < travel.min.x || max.x > travel.max.x || min.y < travel.min.y || max.y > travel.max.y);
+        // The tool frames the view only without a program: a tool parked far away would
+        // otherwise shrink the program to a corner.
+        if (tool && !hasMoves) {
+            corners.push(VIEWS[view](tool.x, tool.y, tool.z));
+        }
+        // With a program, the travel joins the fit only when the program leaves it, so the
+        // problem shows; otherwise a small program would shrink to a corner of the machine.
+        // Without a program the travel is the frame.
+        const outside = travel && (!hasMoves || min.x < travel.min.x || max.x > travel.max.x || min.y < travel.min.y || max.y > travel.max.y);
         if (outside) {
             for (const x of [travel.min.x, travel.max.x]) {
                 for (const y of [travel.min.y, travel.max.y]) {
@@ -170,7 +206,7 @@ export function createToolpathView(canvas, { win = globalThis.window } = {}) {
         b.clearRect(0, 0, base.width, base.height);
         d.clearRect(0, 0, done.width, done.height);
         doneIndex = 0;
-        if (!layout()) {
+        if (!layout() || !program) {
             return;
         }
         drawSegments(b, 0, program.count, { feedColor: colors.todo, rapids: true });
@@ -304,7 +340,13 @@ export function createToolpathView(canvas, { win = globalThis.window } = {}) {
          * @param position - { x, y, z } in work coordinates (mm), or null to hide it
          */
         setTool(position) {
+            const appeared = Boolean(position) !== Boolean(tool);
             tool = position;
+            // Without a program, fit again when the tool shows up or leaves the view (jogging far away).
+            if (!program && (appeared || (tool && transform && !isVisible(tool)))) {
+                redraw();
+                return;
+            }
             schedule();
         },
         /**

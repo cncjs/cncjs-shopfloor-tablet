@@ -114,15 +114,40 @@ export function describeHold(reason) {
 }
 
 /**
- * @brief Builds the modal state line, e.g. 'G54 G17 G21 G90 G94 · M3 S12000 · T1 F600'.
+ * @brief Builds the modal state line in the order Grbl's $G uses, e.g.
+ * 'G1 G54 G17 G21 G90 G94 · M3 M9 · T1 F600 S12000'.
+ *
+ * F and S are the programmed values from the parser state.
+ *
  * @param machine - the machine slice of the model (modal, tool, spindle, feedrate)
  * @return the text, or '' when nothing is known
  */
 export function modalLine(machine) {
     const modal = machine?.modal || {};
-    const groups = [modal.wcs, modal.plane, modal.units, modal.distance, modal.feedrate].filter(Boolean).join(' ');
-    const spindleWord = [modal.spindle, machine?.spindle ? `S${machine.spindle}` : ''].filter(Boolean).join(' ');
-    const coolant = modal.coolant && modal.coolant !== 'M9' ? [].concat(modal.coolant).join(' ') : '';
-    const toolFeed = [machine?.tool !== '' && machine?.tool !== undefined ? `T${machine.tool}` : '', machine?.feedrate ? `F${machine.feedrate}` : ''].filter(Boolean).join(' ');
-    return [groups, [spindleWord, coolant].filter(Boolean).join(' '), toolFeed].filter(Boolean).join(' · ');
+    const groups = [modal.motion, modal.wcs, modal.plane, modal.units, modal.distance, modal.feedrate].filter(Boolean).join(' ');
+    const machineWords = [modal.spindle, ...[].concat(modal.coolant || [])].filter(Boolean).join(' ');
+    if (!groups && !machineWords) {
+        return '';
+    }
+    const tool = machine?.tool !== '' && machine?.tool !== undefined ? `T${machine.tool}` : '';
+    const toolFeed = [tool, `F${Number(machine?.feedrate) || 0}`, `S${Number(machine?.spindle) || 0}`].filter(Boolean).join(' ');
+    return [groups, machineWords, toolFeed].filter(Boolean).join(' · ');
+}
+
+/**
+ * @brief Describes what the machine is doing now, e.g. 'F540 S12000', while it moves.
+ *
+ * Grbl reports the actual feed and spindle speed (overrides included) in its
+ * status; they differ from the programmed F and S when an override is set.
+ *
+ * @param machine - the machine slice of the model
+ * @return the text, or '' when not moving or not reported
+ */
+export function actualLine(machine) {
+    const moving = [ACTIVE_STATE.RUN, ACTIVE_STATE.JOG, ACTIVE_STATE.HOLD].includes(machine?.activeState);
+    if (!moving || machine.actualFeedrate === null || machine.actualFeedrate === undefined) {
+        return '';
+    }
+    const spindle = machine.actualSpindle === null || machine.actualSpindle === undefined ? '' : ` S${machine.actualSpindle}`;
+    return `F${machine.actualFeedrate}${spindle}`;
 }

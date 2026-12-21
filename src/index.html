@@ -163,8 +163,13 @@
             <p id="jog-feed-label" class="label" style="margin: 0"></p>
         </section>
         <section class="panel run-panel" data-panel="run" aria-label="Run" hidden>
-            <div id="run-empty" class="card card-padded run-empty">
-                <span class="grow">No program loaded.</span>
+            <section class="card modal-card" aria-label="Modal state">
+                <span class="label modal-label">Modal state</span>
+                <span id="run-modal" class="mono modal-line"></span>
+                <span id="run-actual" class="label mono modal-actual" title="What the machine is doing now, overrides included"></span>
+            </section>
+            <div id="run-empty" class="row run-empty">
+                <span class="grow label">No program loaded</span>
                 <a href="#/files" class="btn">Open Files</a>
             </div>
             <div id="run-head" class="row" hidden>
@@ -228,7 +233,6 @@
                     <div id="run-rapid" class="seg mono" role="group" aria-label="Rapid override"></div>
                 </div>
             </section>
-            <p id="run-modal" class="mono label run-modal"></p>
         </section>
         <section class="panel mdi-panel" data-panel="mdi" aria-label="MDI" hidden>
             <div id="mdi-alarm" class="banner danger mdi-alarm" role="alert" hidden>
