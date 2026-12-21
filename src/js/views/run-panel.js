@@ -75,6 +75,7 @@ export function describeProgramSize(parsed, fit, units) {
  * @param options.confirm - the confirmation sheet, for resuming after a tool change or an error
  * @param options.settings - the settings store (toolpathView)
  * @param options.root - the document
+ * @return { getProgramBounds }
  */
 export function mountRunPanel({ model, connection, confirm, settings, root = document }) {
     const empty = $('#run-empty', root);
@@ -303,4 +304,12 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     renderView();
     model.subscribe(['machine', 'connection'], renderMachine);
     renderMachine();
+
+    return {
+        /**
+         * @brief Returns the loaded program's box in mm, for macro expressions ([xmin] ...).
+         * @return { min, max } or null
+         */
+        getProgramBounds: () => parsed?.bounds ?? null
+    };
 }

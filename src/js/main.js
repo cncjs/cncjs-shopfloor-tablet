@@ -16,6 +16,7 @@ import { mountJogPanel } from './views/jog-panel.js';
 import { createConfirm } from './views/confirm.js';
 import { mountFilesPanel } from './views/files-panel.js';
 import { mountRunPanel } from './views/run-panel.js';
+import { mountMdiPanel } from './views/mdi-panel.js';
 import { createOfflineFallback, readCncjsOfflineFallback } from './server-watch.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
@@ -86,7 +87,8 @@ async function boot() {
     const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token });
     mountJogPanel({ model, connection, settings, confirm });
     mountFilesPanel({ model, connection, settings, router, confirm, api });
-    mountRunPanel({ model, connection, confirm, settings });
+    const runPanel = mountRunPanel({ model, connection, confirm, settings });
+    mountMdiPanel({ model, connection, settings, router, confirm, api, getProgramBounds: runPanel.getProgramBounds });
     // The offline page: follows .cncrc connectionRecovery.offlineFallback unless this device says otherwise.
     // cncjs's setting is read now, while the server is up; it is needed when the server is gone.
     let cncjsOfflineFallback = null;

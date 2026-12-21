@@ -1231,6 +1231,185 @@ dialog.sheet::backdrop {
     }
 }
 
+/* ---------- MDI panel ---------- */
+
+.btn.small {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+}
+
+.btn.small[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+#confirm-message {
+    white-space: pre-line;
+}
+
+.mdi-panel {
+    min-height: 100%;
+}
+
+.mdi-alarm {
+    flex-wrap: wrap;
+}
+
+.mdi-console-area {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.mdi-console {
+    flex: 1 1 140px;
+    min-height: 140px;
+    max-height: 60vh;
+    overflow: auto;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.mdi-console > div {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.mdi-console .sent { color: var(--accent); }
+.mdi-console .ok { color: var(--ok); }
+.mdi-console .error,
+.mdi-console .alarm { color: var(--danger); font-weight: 600; }
+.mdi-console .note { color: var(--muted); font-weight: 400; }
+
+.mdi-console .empty {
+    color: var(--muted);
+    font-family: inherit;
+}
+
+.mdi-input-area {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Recent commands and macros: one scrolling line of chips. */
+.mdi-chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.mdi-chips > .btn {
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+}
+
+.mdi-macros {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mdi-macros > .mdi-chips {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Letters on the left, a number pad on the right; Send spans two rows. */
+.gcode-keys {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(4, minmax(0, 1.15fr));
+    grid-auto-rows: 46px;
+    gap: 5px;
+}
+
+.gcode-keys > .key {
+    min-height: 0;
+    padding: 0;
+    font-size: 18px;
+}
+
+.gcode-keys > .key.letter {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.gcode-keys > .key.fn {
+    font-size: 14px;
+}
+
+.gcode-keys > .key.send {
+    grid-column: 9;
+    grid-row: 3 / span 2;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: inherit;
+    font-size: 22px;
+}
+
+.gcode-keys > .key:disabled,
+.mdi-chips > .btn:disabled {
+    opacity: .45;
+}
+
+/* Tablet and a phone on its side: messages on the left, input and keyboard on the right. */
+[data-layout="tablet"] .mdi-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 16px;
+}
+
+[data-layout="tablet"] .mdi-alarm { grid-column: 1 / -1; }
+[data-layout="tablet"] .mdi-console { max-height: none; }
+[data-layout="tablet"] .mdi-console-area { grid-column: 1; grid-row: 2; }
+[data-layout="tablet"] .mdi-input-area { grid-column: 2; grid-row: 2; }
+[data-layout="tablet"] .gcode-keys { grid-auto-rows: 56px; }
+
+@media (orientation: landscape) {
+    [data-layout="phone"] .mdi-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        column-gap: 16px;
+        row-gap: 8px;
+    }
+
+    [data-layout="phone"] .mdi-alarm { grid-column: 1 / -1; padding: 4px 10px; }
+    [data-layout="phone"] #mdi-alarm-text { display: none; }
+    [data-layout="phone"] .mdi-alarm .btn { min-height: 34px; }
+    [data-layout="phone"] .mdi-console { max-height: none; min-height: 80px; }
+    [data-layout="phone"] .mdi-console-area { grid-column: 1; grid-row: 2; }
+    [data-layout="phone"] .mdi-input-area {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-column: 2;
+        grid-row: 2;
+        gap: 6px;
+        align-content: start;
+    }
+
+    /* Recent commands and macros share one line; the form and the keyboard span both halves. */
+    [data-layout="phone"] #mdi-form,
+    [data-layout="phone"] .gcode-keys { grid-column: 1 / -1; }
+    [data-layout="phone"] #mdi-recent[hidden] + .mdi-macros,
+    [data-layout="phone"] #mdi-recent:not([hidden]) + .mdi-macros[hidden] { grid-column: auto; }
+    [data-layout="phone"] .mdi-macros > .label { display: none; }
+    [data-layout="phone"] .gcode-keys { grid-auto-rows: 31px; gap: 4px; }
+    [data-layout="phone"] .mdi-input-area .btn,
+    [data-layout="phone"] .mdi-input-area .field { min-height: 34px; height: 34px; padding-top: 0; padding-bottom: 0; }
+    [data-layout="phone"] .mdi-chips > .btn { min-height: 32px; height: 32px; }
+}
+
 /* ---------- Toolpath preview ---------- */
 
 .toolpath-card {

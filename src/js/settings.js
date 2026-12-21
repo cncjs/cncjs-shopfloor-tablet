@@ -45,6 +45,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
     offlineFallback: 'cncjs',
     // Toolpath preview: 'top' or 'angle'.
     toolpathView: 'top',
+    // MDI: recent commands (newest first), hide "ok" replies, use the device keyboard, confirm macros.
+    mdiHistory: [],
+    mdiHideOk: false,
+    mdiNativeKeyboard: false,
+    confirmMacros: true,
     // Files panel order: 'date' (newest first) or 'name'.
     filesSort: 'date',
     // Ask before Zero buttons change the work offset and before moving to X0 Y0.

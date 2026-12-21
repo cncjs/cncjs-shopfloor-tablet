@@ -230,8 +230,74 @@
             </section>
             <p id="run-modal" class="mono label run-modal"></p>
         </section>
-        <section class="panel" data-panel="mdi" aria-label="MDI" hidden>
-            <div class="card placeholder">MDI, the console and macros are being built.</div>
+        <section class="panel mdi-panel" data-panel="mdi" aria-label="MDI" hidden>
+            <div id="mdi-alarm" class="banner danger mdi-alarm" role="alert" hidden>
+                <span class="grow stack" style="gap: 2px">
+                    <strong id="mdi-alarm-title"></strong>
+                    <span id="mdi-alarm-text"></span>
+                </span>
+                <span class="row">
+                    <button id="mdi-alarm-home" type="button" class="btn">Home</button>
+                    <button id="mdi-alarm-unlock" type="button" class="btn primary">Unlock</button>
+                </span>
+            </div>
+            <div class="mdi-console-area">
+                <div class="row">
+                    <h2 class="panel-heading grow" style="font-size: 16px">Controller messages</h2>
+                    <button id="mdi-hide-ok" type="button" class="btn small" aria-pressed="false">Hide ok</button>
+                    <button id="mdi-clear" type="button" class="btn small">Clear</button>
+                </div>
+                <section id="mdi-console" class="card mdi-console mono" role="log" aria-label="Controller messages"></section>
+            </div>
+            <div class="mdi-input-area">
+                <form id="mdi-form" class="row" autocomplete="off">
+                    <label for="mdi-input" class="visually-hidden">Command</label>
+                    <input id="mdi-input" class="field mono grow" inputmode="none" enterkeyhint="send" spellcheck="false" autocapitalize="characters" placeholder="G-code or $ command">
+                    <button id="mdi-send" type="submit" class="btn primary">Send</button>
+                </form>
+                <div id="mdi-recent" class="row mdi-chips" aria-label="Recent commands"></div>
+                <div id="mdi-macros-row" class="mdi-macros" hidden>
+                    <span class="label">Macros</span>
+                    <div id="mdi-macros" class="mdi-chips"></div>
+                </div>
+                <div id="mdi-keys" class="gcode-keys" role="group" aria-label="G-code keyboard">
+                    <button type="button" class="key letter" data-key="G">G</button>
+                    <button type="button" class="key letter" data-key="M">M</button>
+                    <button type="button" class="key letter" data-key="X">X</button>
+                    <button type="button" class="key letter" data-key="Y">Y</button>
+                    <button type="button" class="key letter" data-key="Z">Z</button>
+                    <button type="button" class="key" data-key="7">7</button>
+                    <button type="button" class="key" data-key="8">8</button>
+                    <button type="button" class="key" data-key="9">9</button>
+                    <button type="button" class="key fn" data-key="back" aria-label="Backspace">⌫</button>
+                    <button type="button" class="key letter" data-key="F">F</button>
+                    <button type="button" class="key letter" data-key="S">S</button>
+                    <button type="button" class="key letter" data-key="T">T</button>
+                    <button type="button" class="key letter" data-key="I">I</button>
+                    <button type="button" class="key letter" data-key="J">J</button>
+                    <button type="button" class="key" data-key="4">4</button>
+                    <button type="button" class="key" data-key="5">5</button>
+                    <button type="button" class="key" data-key="6">6</button>
+                    <button type="button" class="key fn" data-key="clear" aria-label="Clear the command">Clear</button>
+                    <button type="button" class="key letter" data-key="K">K</button>
+                    <button type="button" class="key letter" data-key="P">P</button>
+                    <button type="button" class="key letter" data-key="R">R</button>
+                    <button type="button" class="key" data-key="$">$</button>
+                    <button type="button" class="key" data-key="#">#</button>
+                    <button type="button" class="key" data-key="1">1</button>
+                    <button type="button" class="key" data-key="2">2</button>
+                    <button type="button" class="key" data-key="3">3</button>
+                    <button type="button" class="key send" data-key="send" aria-label="Send" title="Send">⏎</button>
+                    <button type="button" class="key" data-key="[">[</button>
+                    <button type="button" class="key" data-key="]">]</button>
+                    <button type="button" class="key" data-key="=">=</button>
+                    <button type="button" class="key" data-key=" " aria-label="Space">␣</button>
+                    <button type="button" class="key fn" data-key="native" aria-label="Use the device keyboard">ABC</button>
+                    <button type="button" class="key" data-key="-">−</button>
+                    <button type="button" class="key" data-key="0">0</button>
+                    <button type="button" class="key" data-key=".">.</button>
+                </div>
+            </div>
         </section>
         <section class="panel files-panel" data-panel="files" aria-label="Files" hidden>
             <div class="row">
@@ -315,6 +381,13 @@
                 <div class="setting-row">
                     <span class="grow"><span style="display: block">Confirm zeroing and X0 Y0</span><span class="label">Ask before a Zero button changes the work offset, and before moving to X0 Y0.</span></span>
                     <button id="confirm-zero" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Confirm zeroing and X0 Y0"></button>
+                </div>
+            </div>
+            <h2 class="section-title">MDI</h2>
+            <div class="card card-padded">
+                <div class="setting-row">
+                    <span class="grow"><span style="display: block">Confirm macros</span><span class="label">Show the first lines of a macro and ask before it runs.</span></span>
+                    <button id="confirm-macros" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Confirm macros"></button>
                 </div>
             </div>
             <h2 class="section-title">Machine</h2>
