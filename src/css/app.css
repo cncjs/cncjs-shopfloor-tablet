@@ -256,10 +256,21 @@ select {
     padding: 16px;
 }
 
+/*
+ * Machine tab: jog and run side by side, filling the height. The workspace
+ * itself never scrolls; if a column is taller than the screen, that column
+ * scrolls on its own. The jog pad shrinks first (down to 44 px rows).
+ */
 [data-layout="tablet"][data-tab="machine"] .panels {
     display: grid;
     grid-template-columns: 420px minmax(0, 1fr);
     gap: 16px;
+    overflow: hidden;
+}
+
+[data-layout="tablet"][data-tab="machine"] .panels > .panel {
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .panel {
@@ -713,12 +724,20 @@ input[type="checkbox"] {
     height: 64px;
 }
 
-[data-layout="tablet"] .jog-z-gap {
-    height: 60px;
+[data-layout="tablet"] .jog-pad {
+    flex: 0 1 196px;
+    min-height: 148px;
 }
 
-[data-layout="tablet"] .jog-btn {
-    height: 60px;
+[data-layout="tablet"] .jog-grid {
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+[data-layout="tablet"] .jog-z > *,
+[data-layout="tablet"] .jog-pad .jog-btn {
+    flex: 1;
+    height: auto;
+    min-height: 44px;
 }
 
 /* ---------- Jog panel on a phone ----------
