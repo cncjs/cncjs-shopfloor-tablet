@@ -12,7 +12,8 @@
  *   workflow    { state: 'idle' | 'running' | 'paused' }
  *   sender      G-code sender progress sent with `sender:status`
  *   gcode       loaded program: { loaded, name, text }
- *   messages    controller console lines: [{ id, dir: 'in' | 'out', text }]
+ *   messages    controller console lines: [{ id, dir: 'in' | 'out' | 'note', text }]
+ *               ('note' marks lines this device adds, e.g. which macro ran)
  */
 
 import { emptyControllerState } from './controller-state.js';

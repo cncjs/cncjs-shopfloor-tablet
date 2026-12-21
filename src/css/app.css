@@ -1315,6 +1315,12 @@ dialog.sheet::backdrop {
 .mdi-console .alarm { color: var(--danger); font-weight: 600; }
 .mdi-console .note { color: var(--muted); font-weight: 400; }
 
+.mdi-console .marker {
+    color: var(--muted);
+    font-family: system-ui, sans-serif;
+    font-style: italic;
+}
+
 .mdi-console .empty {
     color: var(--muted);
     font-family: inherit;
@@ -1350,6 +1356,27 @@ dialog.sheet::backdrop {
 .mdi-macros > .mdi-chips {
     flex: 1;
     min-width: 0;
+}
+
+/* The macro row is fitted in JS (no scrolling): what does not fit is under "More…". */
+.mdi-chips.mdi-chips-fit {
+    overflow: hidden;
+}
+
+.mdi-chips > .btn.more {
+    color: var(--accent);
+}
+
+.macros-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.macros-grid > .btn {
+    min-height: 52px;
 }
 
 /* Letters on the left, a number pad on the right; Send spans two rows. */
@@ -1427,11 +1454,10 @@ dialog.sheet::backdrop {
         align-content: start;
     }
 
-    /* Recent commands and macros share one line; the form and the keyboard span both halves. */
-    [data-layout="phone"] #mdi-form,
-    [data-layout="phone"] .gcode-keys { grid-column: 1 / -1; }
-    [data-layout="phone"] #mdi-recent[hidden] + .mdi-macros,
-    [data-layout="phone"] #mdi-recent:not([hidden]) + .mdi-macros[hidden] { grid-column: auto; }
+    /* Macros and recent commands share one line when both are there; the rest spans both halves. */
+    [data-layout="phone"] .mdi-input-area > * { grid-column: 1 / -1; }
+    [data-layout="phone"] .mdi-macros:not([hidden]):has(+ #mdi-recent:not([hidden])) { grid-column: 1; }
+    [data-layout="phone"] .mdi-macros:not([hidden]) + #mdi-recent:not([hidden]) { grid-column: 2; }
     [data-layout="phone"] .mdi-macros > .label { display: none; }
     [data-layout="phone"] .gcode-keys { grid-auto-rows: 31px; gap: 4px; }
     [data-layout="phone"] .mdi-input-area .btn,

@@ -62,10 +62,13 @@ export const GRBL_ERRORS = Object.freeze({
 
 /**
  * @brief Classifies a console line and adds an explanation for Grbl errors and alarms.
- * @param message - { dir: 'in' | 'out', text }
- * @return { kind: 'sent' | 'ok' | 'error' | 'alarm' | 'info', text, note }
+ * @param message - { dir: 'in' | 'out' | 'note', text }; 'note' lines are this device's own markers
+ * @return { kind: 'sent' | 'ok' | 'error' | 'alarm' | 'info' | 'marker', text, note }
  */
 export function describeLine({ dir, text }) {
+    if (dir === 'note') {
+        return { kind: 'marker', text: `▸ ${text}`, note: '' };
+    }
     if (dir === 'out') {
         return { kind: 'sent', text: `> ${text}`, note: '' };
     }
@@ -121,6 +124,16 @@ export function describeAlarm(code) {
  */
 export function canSendCommands({ connected, workflow }) {
     return connected && workflow === 'idle';
+}
+
+/**
+ * @brief Reads the number of recent commands to show.
+ * @param text - what was typed
+ * @return a whole number 0–20, or null when not valid
+ */
+export function parseRecentShown(text) {
+    const value = Number(String(text).trim());
+    return Number.isInteger(value) && value >= 0 && value <= 20 ? value : null;
 }
 
 /**

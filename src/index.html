@@ -254,16 +254,15 @@
                 <section id="mdi-console" class="card mdi-console mono" role="log" aria-label="Controller messages"></section>
             </div>
             <div class="mdi-input-area">
+                <div id="mdi-macros-row" class="mdi-macros" hidden>
+                    <span class="label">Macros</span>
+                    <div id="mdi-macros" class="mdi-chips mdi-chips-fit"></div>
+                </div>
+                <div id="mdi-recent" class="row mdi-chips" aria-label="Recent commands"></div>
                 <form id="mdi-form" class="row" autocomplete="off">
                     <label for="mdi-input" class="visually-hidden">Command</label>
                     <input id="mdi-input" class="field mono grow" inputmode="none" enterkeyhint="send" spellcheck="false" autocapitalize="characters" placeholder="G-code or $ command">
-                    <button id="mdi-send" type="submit" class="btn primary">Send</button>
                 </form>
-                <div id="mdi-recent" class="row mdi-chips" aria-label="Recent commands"></div>
-                <div id="mdi-macros-row" class="mdi-macros" hidden>
-                    <span class="label">Macros</span>
-                    <div id="mdi-macros" class="mdi-chips"></div>
-                </div>
                 <div id="mdi-keys" class="gcode-keys" role="group" aria-label="G-code keyboard">
                     <button type="button" class="key letter" data-key="G">G</button>
                     <button type="button" class="key letter" data-key="M">M</button>
@@ -393,6 +392,11 @@
                     <span class="grow"><span style="display: block">Confirm macros</span><span class="label">Show the first lines of a macro and ask before it runs.</span></span>
                     <button id="confirm-macros" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Confirm macros"></button>
                 </div>
+                <div class="setting-row">
+                    <label for="mdi-recent-shown" class="setting-label"><span style="display: block">Recent commands shown</span><span class="label">0 hides the row. Up to 20 are kept for the arrow keys.</span></label>
+                    <input id="mdi-recent-shown" class="field mono" inputmode="numeric" style="width: 72px; text-align: right">
+                    <button id="mdi-clear-history" type="button" class="btn small">Clear history</button>
+                </div>
             </div>
             <h2 class="section-title">Machine</h2>
             <div class="card card-padded">
@@ -455,6 +459,16 @@
             Probe
         </a>
     </nav>
+    <dialog id="macros-dialog" class="sheet" aria-labelledby="macros-title">
+        <form method="dialog" class="stack">
+            <div class="row">
+                <h2 id="macros-title" class="panel-heading grow" style="font-size: 20px">Macros</h2>
+                <button type="submit" value="close" class="btn small">Close</button>
+            </div>
+            <div id="macros-grid" class="macros-grid"></div>
+        </form>
+    </dialog>
+
     <dialog id="confirm-dialog" class="sheet" aria-labelledby="confirm-title" aria-describedby="confirm-message">
         <form method="dialog" class="stack">
             <h2 id="confirm-title" class="panel-heading" style="font-size: 20px"></h2>

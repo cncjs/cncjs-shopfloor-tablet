@@ -15,8 +15,6 @@ import {
 } from '../mdi.js';
 import { ACTIVE_STATE } from '../controller-state.js';
 
-const RECENT_SHOWN = 8;
-
 /**
  * @brief Connects the MDI panel.
  * @param options.model - the machine model
@@ -39,7 +37,8 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
     const consoleBox = $('#mdi-console', root);
     const form = $('#mdi-form', root);
     const input = $('#mdi-input', root);
-    const sendButton = $('#mdi-send', root);
+    const macrosDialog = $('#macros-dialog', root);
+    const macrosGrid = $('#macros-grid', root);
     const recent = $('#mdi-recent', root);
     const macrosRow = $('#mdi-macros-row', root);
     const macrosBox = $('#mdi-macros', root);
@@ -143,15 +142,14 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
      */
     function renderControls() {
         const ok = sendable();
-        sendButton.disabled = !ok;
         for (const key of keys) {
             if (key.dataset.key === 'send') {
                 key.disabled = !ok;
             }
         }
-        const history = settings.get().mdiHistory;
-        recent.hidden = history.length === 0;
-        recent.replaceChildren(...history.slice(0, RECENT_SHOWN).map((command) => el('button', {
+        const { mdiHistory: history, mdiRecentShown: shown } = settings.get();
+        recent.hidden = history.length === 0 || shown === 0;
+        recent.replaceChildren(...history.slice(0, shown).map((command) => el('button', {
             type: 'button',
             class: 'btn mono',
             title: `Put "${command}" in the command line`,
@@ -160,8 +158,10 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
                 placeCaret(command.length);
             }
         }, command)));
-        for (const button of macrosBox.children) {
-            button.disabled = !ok;
+        for (const button of [...macrosBox.children, ...macrosGrid.children]) {
+            if (!button.classList.contains('more')) {
+                button.disabled = !ok;
+            }
         }
         hideOkButton.setAttribute('aria-pressed', settings.get().mdiHideOk ? 'true' : 'false');
         const native = settings.get().mdiNativeKeyboard;
@@ -171,16 +171,57 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
     }
 
     /**
-     * @brief Shows the macros cncjs has.
+     * @brief Makes a button that runs a macro.
+     * @param macro - { id, name, content }
+     * @param onPick - called before the macro runs (e.g. to close the sheet)
+     * @return the button
      */
-    function renderMacros() {
-        macrosRow.hidden = macros.length === 0;
-        macrosBox.replaceChildren(...macros.map((macro) => el('button', {
+    function macroButton(macro, onPick = () => {}) {
+        return el('button', {
             type: 'button',
             class: 'btn',
             title: previewMacro(macro.content, 6),
-            onclick: () => runMacro(macro)
-        }, macro.name)));
+            onclick: () => {
+                onPick();
+                runMacro(macro);
+            }
+        }, macro.name);
+    }
+
+    /**
+     * @brief Shows the macros cncjs has: one row, with "More…" for those that do not fit.
+     * The row never wraps, so the command line and keyboard stay where they are.
+     */
+    function renderMacros() {
+        macrosRow.hidden = macros.length === 0;
+        macrosGrid.replaceChildren(...macros.map((macro) => macroButton(macro, () => macrosDialog.close())));
+        fitMacros();
+        renderControls();
+    }
+
+    /**
+     * @brief Fills the macro row with as many macros as fit, then "More…" if needed.
+     */
+    function fitMacros() {
+        const buttons = macros.map((macro) => macroButton(macro));
+        const more = el('button', {
+            type: 'button',
+            class: 'btn more',
+            title: 'All macros',
+            onclick: () => macrosDialog.showModal()
+        }, 'More…');
+        macrosBox.replaceChildren(...buttons, more);
+        if (macrosBox.clientWidth === 0) {
+            return; // not visible yet; fitted again when the panel shows
+        }
+        // Drop macros from the end until the row fits; "More…" stays only when something was dropped.
+        let shown = buttons.length;
+        more.hidden = true;
+        while (shown > 0 && macrosBox.scrollWidth > macrosBox.clientWidth + 1) {
+            shown -= 1;
+            buttons[shown].remove();
+            more.hidden = false;
+        }
         renderControls();
     }
 
@@ -213,6 +254,8 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
             return;
         }
         if (sendable()) {
+            // Mark where the macro's lines start, so the messages read back later make sense.
+            model.addMessage('note', `Macro: ${macro.name}`);
             connection.command('macro:run', macro.id, macroContext(getProgramBounds()));
         }
     }
@@ -316,6 +359,15 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         }
         wasShown = shown;
     });
+    if (typeof ResizeObserver === 'function') {
+        let lastWidth = 0;
+        new ResizeObserver(() => {
+            if (macrosBox.clientWidth !== lastWidth) {
+                lastWidth = macrosBox.clientWidth;
+                fitMacros();
+            }
+        }).observe(macrosBox);
+    }
 
     renderConsole();
     renderAlarm();

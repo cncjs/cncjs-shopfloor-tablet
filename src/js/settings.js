@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     toolpathView: 'top',
     // MDI: recent commands (newest first), hide "ok" replies, use the device keyboard, confirm macros.
     mdiHistory: [],
+    mdiRecentShown: 8,
     mdiHideOk: false,
     mdiNativeKeyboard: false,
     confirmMacros: true,

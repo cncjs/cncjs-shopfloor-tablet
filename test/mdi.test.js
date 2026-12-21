@@ -52,3 +52,12 @@ test('macros get the program bounds like in cncjs', () => {
         { xmin: -1.235, xmax: 80, ymin: 0, ymax: 40, zmin: -3, zmax: 5 });
     assert.equal(previewMacro('G91\n\nG0 Z5\nG90\nG0 X0 Y0\nM5'), 'G91\nG0 Z5\nG90\nG0 X0 Y0\n…');
 });
+
+test('markers and the recent-commands count', async () => {
+    const { parseRecentShown } = await import('../src/js/mdi.js');
+    assert.deepEqual(describeLine({ dir: 'note', text: 'Macro: Probe Z' }), { kind: 'marker', text: '▸ Macro: Probe Z', note: '' });
+    assert.equal(parseRecentShown(' 0 '), 0);
+    assert.equal(parseRecentShown('12'), 12);
+    assert.equal(parseRecentShown('21'), null);
+    assert.equal(parseRecentShown('2.5'), null);
+});

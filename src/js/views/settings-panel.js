@@ -10,6 +10,7 @@ import { describeInstall } from '../pwa.js';
 import { parseSteps } from '../jog.js';
 import { reportedExtraAxes } from './jog-panel.js';
 import { describeOfflineFallback } from '../server-watch.js';
+import { parseRecentShown } from '../mdi.js';
 import { POSITION_COLOR_PRESETS, MIN_CONTRAST, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
 
 /**
@@ -75,6 +76,8 @@ export function mountSettingsPanel({
     const diagonalsToggle = $('#jog-diagonals', root);
     const confirmZeroToggle = $('#confirm-zero', root);
     const confirmMacrosToggle = $('#confirm-macros', root);
+    const recentShownInput = $('#mdi-recent-shown', root);
+    const clearHistoryButton = $('#mdi-clear-history', root);
     const rotaryStepsInput = $('#rotary-steps', root);
     const feedRotaryInput = $('#jog-feed-rotary', root);
     const axesHint = $('#axes-hint', root);
@@ -99,6 +102,14 @@ export function mountSettingsPanel({
     diagonalsToggle.addEventListener('click', () => settings.update({ jogDiagonals: !settings.get().jogDiagonals }));
     confirmZeroToggle.addEventListener('click', () => settings.update({ confirmZero: !settings.get().confirmZero }));
     confirmMacrosToggle.addEventListener('click', () => settings.update({ confirmMacros: !settings.get().confirmMacros }));
+    recentShownInput.addEventListener('change', () => {
+        const value = parseRecentShown(recentShownInput.value);
+        if (value !== null) {
+            settings.update({ mdiRecentShown: value });
+        }
+        renderJogging();
+    });
+    clearHistoryButton.addEventListener('click', () => settings.update({ mdiHistory: [] }));
 
     // Step lists and feeds are saved when the field is left; unusable input puts the old value back.
     metricStepsInput.addEventListener('change', () => {
@@ -315,7 +326,8 @@ export function mountSettingsPanel({
             [feedXYInput, String(s.jogFeedXY)],
             [feedZInput, String(s.jogFeedZ)],
             [rotaryStepsInput, s.rotarySteps.join(', ')],
-            [feedRotaryInput, String(s.jogFeedRotary)]
+            [feedRotaryInput, String(s.jogFeedRotary)],
+            [recentShownInput, String(s.mdiRecentShown)]
         ];
         for (const [input, value] of fields) {
             if (root.activeElement !== input) {
@@ -325,6 +337,7 @@ export function mountSettingsPanel({
         diagonalsToggle.setAttribute('aria-checked', s.jogDiagonals ? 'true' : 'false');
         confirmZeroToggle.setAttribute('aria-checked', s.confirmZero ? 'true' : 'false');
         confirmMacrosToggle.setAttribute('aria-checked', s.confirmMacros ? 'true' : 'false');
+        clearHistoryButton.disabled = s.mdiHistory.length === 0;
     }
 
     /**
