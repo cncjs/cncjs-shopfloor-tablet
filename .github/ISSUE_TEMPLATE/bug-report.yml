@@ -1,0 +1,74 @@
+name: Bug report
+description: Something in the tablet UI doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! A screenshot or a short screen recording often says more than a description.
+        If the machine did something unexpected (moved, ran a line it shouldn't have), please say so in the title.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. On the Machine tab, tapped ...
+        2. ...
+        Expected: ...
+        Instead: ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tablet UI version
+      description: Settings > App > Version, e.g. 3.0.0-alpha.1
+    validations:
+      required: true
+  - type: input
+    id: cncjs
+    attributes:
+      label: cncjs version
+      placeholder: e.g. 1.14.2
+    validations:
+      required: true
+  - type: dropdown
+    id: controller
+    attributes:
+      label: Controller
+      options:
+        - Grbl
+        - Marlin
+        - Smoothieware
+        - TinyG / g2core
+        - Other (say which below)
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware and board
+      placeholder: e.g. Grbl 1.1h on an Arduino CNC shield, 3 axes, homing on
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: Phone or tablet model, browser, and whether it is installed as an app
+      placeholder: e.g. Samsung Galaxy Tab S4, Edge, installed as an app
+    validations:
+      required: true
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Layout
+      options:
+        - Phone, portrait
+        - Phone, landscape
+        - Tablet (landscape)
+        - Not sure
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Messages from the MDI tab, the browser console, your .cncrc (remove passwords and secrets), the G-code file if it matters.
