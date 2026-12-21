@@ -3,8 +3,8 @@
  * console lines are shown, the command history, the G-code keyboard, and
  * the context cncjs expects with a macro.
  *
- * Commands go through the cncjs feeder ('gcode' command), like the cncjs MDI
- * widget, so they are refused while a job runs or is paused.
+ * Commands are written straight to the controller, like the cncjs Console;
+ * the panel refuses them while a job runs or is paused.
  */
 
 /** Grbl 1.1 alarm codes: a short title and what to do. */

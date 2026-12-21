@@ -306,4 +306,22 @@ export class CncConnection {
     gcode(lines) {
         return this.command('gcode', lines);
     }
+
+    /**
+     * @brief Writes one line straight to the controller, like the cncjs Console.
+     *
+     * Unlike gcode(), this does not go through the feeder: the controller sees
+     * it at once, $ commands work in alarm (the feeder drops lines then), and
+     * cncjs passes on the replies it otherwise hides, such as the $G parser state.
+     *
+     * @param line - the line, without a line ending
+     * @return false when no port is open
+     */
+    writeln(line) {
+        if (!this.isOpen()) {
+            return false;
+        }
+        this.socket.emit('writeln', this.attachedPort, line, { source: 'client' });
+        return true;
+    }
 }

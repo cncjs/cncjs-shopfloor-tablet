@@ -3,9 +3,11 @@
  * and recent commands, the cncjs macros, and an alarm card with Home and
  * Unlock.
  *
- * Commands go through the cncjs feeder ('gcode'), as from the cncjs MDI
- * widget. Sending, the keyboard's Send and macros are disabled while a job
- * runs or is paused (the header says why); typing stays possible.
+ * Commands are written straight to the controller (writeln), as from the
+ * cncjs Console: that way $ commands work in alarm, and cncjs passes on
+ * replies it hides for commands sent through the feeder, such as $G.
+ * Sending, the keyboard's Send and macros are disabled while a job runs or
+ * is paused (the header says why); typing stays possible.
  */
 
 import { $, $$, el } from '../dom.js';
@@ -49,6 +51,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
     let shownUpTo = 0;         // highest message id on screen
     let shownHideOk = null;    // the Hide ok state the console was built with
     let historyIndex = -1;     // position while walking the history with the arrow keys
+    let followConsole = true;  // keep the newest line in view (after a send, or while at the bottom)
     let macros = [];
     let wasShown = false;
 
@@ -70,9 +73,12 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         if (!line || !sendable()) {
             return false;
         }
-        connection.gcode(line);
+        connection.writeln(line);
         settings.update({ mdiHistory: pushHistory(settings.get().mdiHistory, line) });
         historyIndex = -1;
+        // Show the reply: jump to the end, and keep following new lines.
+        followConsole = true;
+        consoleBox.scrollTop = consoleBox.scrollHeight;
         return true;
     }
 
@@ -118,7 +124,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         if (consoleBox.childElementCount === 0) {
             consoleBox.append(el('div', { class: 'empty' }, 'Replies from the controller show here.'));
         }
-        if (atBottom || rebuild) {
+        if (atBottom || rebuild || followConsole) {
             consoleBox.scrollTop = consoleBox.scrollHeight;
         }
     }
@@ -329,6 +335,10 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
             input.value = upper;
             input.setSelectionRange(caret, caret);
         }
+    });
+    // Scrolling up to read stops following new lines; scrolling back to the end follows again.
+    consoleBox.addEventListener('scroll', () => {
+        followConsole = consoleBox.scrollHeight - consoleBox.scrollTop - consoleBox.clientHeight < 24;
     });
     hideOkButton.addEventListener('click', () => settings.update({ mdiHideOk: !settings.get().mdiHideOk }));
     clearButton.addEventListener('click', () => {
