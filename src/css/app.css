@@ -1457,6 +1457,16 @@ dialog.sheet::backdrop {
 [data-layout="tablet"] .mdi-input-area { grid-column: 2; grid-row: 2; }
 [data-layout="tablet"] .gcode-keys { grid-auto-rows: 56px; }
 
+/*
+ * Tablet (always landscape): the command line and keyboard come first, the
+ * recent commands under the keyboard, the macros last. Portrait (phone
+ * layout) keeps the markup order: macros, recent, command line, keyboard.
+ */
+[data-layout="tablet"] #mdi-form { order: 1; }
+[data-layout="tablet"] #mdi-keys { order: 2; }
+[data-layout="tablet"] #mdi-recent { order: 3; }
+[data-layout="tablet"] #mdi-macros-row { order: 4; }
+
 @media (orientation: landscape) {
     [data-layout="phone"] .mdi-panel {
         display: grid;
