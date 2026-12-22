@@ -67,10 +67,22 @@ export function cncjsExpression(expr) {
  *        first comment
  * @return the lines, ready for connection.gcode(); empty for an empty plan
  */
-export function toGcode(plan, { modal = {}, reportInches = false, title = '' } = {}) {
+export function toGcode(plan, options = {}) {
+    return toGcodeWithSteps(plan, options).lines;
+}
+
+/**
+ * @brief Writes the G-code for a plan, and which step each line belongs to.
+ * @param plan - a plan from buildPlan() without problems
+ * @param options - as for toGcode()
+ * @return { lines, stepOf }: stepOf[i] is the index in plan.steps of the step
+ *         that wrote lines[i], or -1 for the lines before and after the steps
+ */
+export function toGcodeWithSteps(plan, { modal = {}, reportInches = false, title = '' } = {}) {
     if (!plan?.steps?.length) {
-        return [];
+        return { lines: [], stepOf: [] };
     }
+    const stepOf = [];
     const toMm = reportInches ? '*25.4' : '';
     const lines = [`; ${asciiComment(title || `Probe: ${plan.operation}`)}`, 'G21'];
     for (const step of plan.steps) {
@@ -78,7 +90,12 @@ export function toGcode(plan, { modal = {}, reportInches = false, title = '' } =
             lines.push(`%global.${VARIABLE_PREFIX}${step.name}=0/0`);
         }
     }
-    for (const step of plan.steps) {
+    plan.steps.forEach((step, index) => {
+        // Every line pushed from here to the end of this step belongs to it.
+        while (stepOf.length < lines.length) {
+            stepOf.push(-1);
+        }
+        const first = lines.length;
         lines.push(`; ${asciiComment(step.say)}`);
         switch (step.kind) {
         case 'probe':
@@ -109,10 +126,16 @@ export function toGcode(plan, { modal = {}, reportInches = false, title = '' } =
         default:
             throw new Error(`Unknown probe step: ${step.kind}`);
         }
-    }
+        for (let i = first; i < lines.length; i++) {
+            stepOf.push(index);
+        }
+    });
     lines.push(modal.distance === 'G91' ? 'G91' : 'G90');
     if (modal.units === 'G20') {
         lines.push('G20');
     }
-    return lines;
+    while (stepOf.length < lines.length) {
+        stepOf.push(-1);
+    }
+    return { lines, stepOf };
 }

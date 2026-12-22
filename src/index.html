@@ -334,6 +334,7 @@
         <section class="panel" data-panel="probe" aria-labelledby="probe-title" hidden>
             <div class="row">
                 <h1 id="probe-title" class="panel-heading grow">Probe</h1>
+                <button id="probe-edit" type="button" class="btn small">Edit probe</button>
                 <span id="probe-light" class="probe-light" role="status"><span class="probe-dot" aria-hidden="true"></span><span id="probe-light-text">Probe input off</span></span>
             </div>
             <div id="probe-empty" class="card card-padded stack" hidden>
@@ -344,8 +345,6 @@
                 <div class="stack probe-col">
                     <div class="card card-padded">
                         <div class="setting-row">
-                            <span class="setting-label">Probe</span>
-                            <button id="probe-edit" type="button" class="btn small">Edit probe</button>
                             <div id="probe-profile-seg" class="seg probe-wide-seg" role="group" aria-label="Probe"></div>
                         </div>
                         <div class="setting-row">
@@ -577,11 +576,18 @@
                 <label class="profile-field"><span class="label">Slow feed (mm/min)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Search distance (mm)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Release distance (mm)</span><input id="profile-release" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Pause before the slow pass (s)</span><input id="profile-pause" class="field mono" inputmode="decimal"></label>
-                <p class="label wide" style="margin: 0">Release: just enough to free the probe after the first touch; the slow pass then looks 1 mm further. A 3D probe usually needs about three quarters of its tip diameter. Larger values cost time: the slow pass covers them at the slow feed.</p>
+                <label class="profile-field"><span class="label">Pause (s)</span><input id="profile-pause" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Retract (mm)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field" data-ops="corner"><span class="label">Move feed near the stock (mm/min)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
-                <p class="label wide" style="margin: 0">Pause: lets the probe settle and release after backing off; 0 for none. Retract: how far from the touched point the probe ends up when it is done; Z ends this much above the touch, so a plate can be taken away.</p>
+                <label class="profile-field" data-ops="corner"><span class="label">Move feed (mm/min)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
+                <dl class="profile-legend wide">
+                    <dt>Feed</dt><dd>The first pass, which finds the surface.</dd>
+                    <dt>Slow feed</dt><dd>The second pass, which measures. Slower is more exact.</dd>
+                    <dt>Search distance</dt><dd>How far the first pass looks for the surface, for Z, edges and outside corners. Bores and pockets search by the size you give when probing.</dd>
+                    <dt>Release distance</dt><dd>How far to back off after the first touch: just enough to free the probe. The slow pass then looks 1 mm further. A 3D probe usually needs about three quarters of its tip diameter; larger values cost time at the slow feed.</dd>
+                    <dt>Pause</dt><dd>Waits after backing off, so the probe settles and releases before it starts again; 0 for none.</dd>
+                    <dt>Retract</dt><dd>How far from the touched point the probe ends up when done. Z ends this much above the touch, so a plate can be taken away.</dd>
+                    <dt data-ops="corner">Move feed</dt><dd data-ops="corner">Outside corners only: the feed for moving around the corner beside the stock, at probing depth. Slow enough that bumping the stock doesn't harm the probe.</dd>
+                </dl>
 
                 <h3 class="profile-group wide">Safety</h3>
                 <div class="setting-row wide">
@@ -596,7 +602,9 @@
                     <span class="grow"><span style="display: block">Spindle must be off</span><span class="label">Refuse to probe while the spindle runs.</span></span>
                     <button id="profile-spindle-off" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Spindle must be off"></button>
                 </div>
-                <div class="profile-field wide"><span class="label">Switch</span><div id="profile-input-seg" class="seg" role="group" aria-label="Switch type"></div></div>
+
+                <h3 class="profile-group wide">Switch</h3>
+                <div id="profile-input-seg" class="seg wide" role="group" aria-label="Switch type"></div>
                 <p class="label wide" style="margin: 0">Most touch plates and many 3D probes are normally open. Grbl has one probe input with one $6 setting, so a probe and a tool setter on it must be of the same type.</p>
             </div>
             <p id="profile-error" class="label error-text" role="alert" style="margin: 0" hidden></p>
