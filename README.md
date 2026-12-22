@@ -8,11 +8,12 @@ A simple, touch-friendly UI for [cncjs](https://github.com/cncjs/cncjs) on phone
 
 ## What's in it
 
-- **Two layouts.** On a phone: Jog, Run, MDI and Files as tabs in a bottom bar. On a tablet in landscape: jog and run side by side on one Machine tab, with the other tabs in the header.
+- **Two layouts.** On a phone: Jog, Run, MDI, Files and Probe as tabs in a bottom bar. On a tablet in landscape: jog and run side by side on one Machine tab, with the other tabs in the header.
 - **Jog.** Work and machine positions with large digits, work offsets G54–G59, step sizes in mm or inches, diagonal buttons, rotary axes A, B and C, and Home, X0 Y0 and zeroing with optional confirmations. Tap a position to set it, or to go to it, with a small calculator.
 - **Run.** Start, pause, resume and stop, progress and time left, feed, spindle and rapid overrides, the modal state, and a top and 3D view of the toolpath. On Grbl it checks the program against the machine's travel.
 - **Files.** Browse the cncjs watch folder, load a program, and upload, rename and delete files.
 - **MDI.** A command line with a G-code keyboard, command history, cncjs macros, and the controller's messages, with Grbl errors and alarms explained.
+- **Probe.** Z surface, edges, corners (outside the stock or inside a pocket) and bore centers, with your touch plate, 3D probe or needle set up once. A picture and a step list show what will happen; every touch is made twice, fast and then slowly, and the result can set the work offset. See [Probing](#probing).
 - **Settings.** Color mode (follows cncjs, or light, dark or system), position and message colors, jog steps and feeds, confirmations, full screen, and what to show when cncjs can't be reached.
 - **App install.** Over HTTPS it can be installed as an app (PWA). When the cncjs server goes away, it shows an offline page and comes back by itself.
 
@@ -66,9 +67,18 @@ Put cncjs behind a reverse proxy with HTTPS, such as [Caddy](https://caddyserver
 
 The installed app shows an offline page while the cncjs server can't be reached. It does not cache the UI's files, so an update shows up with a normal reload.
 
+## Probing
+
+1. **Set up your probes once**, in Settings > Probes: a touch plate or block, a 3D touch probe, or a conductive needle, with its size (plate thickness, tip diameter), feeds and distances. The probes are kept on the cncjs server (in `.cncrc`, under `state.probe`), so every device sees the same ones.
+2. **On the Probe tab**, choose the probe and the operation: Z surface, Edge, Corner or Bore center, and its details (which edge or corner, the size of the hole or pocket, the tool diameter for a plate). The picture shows where to put the probe before you start, the moves and touches, and where the origin goes.
+3. **Check the probe light** next to Edit probe: it turns on while the probe or plate is touched. Probes set up with "Test the connection first" need a touch before each run.
+4. **Probe.** Probing starts only when the machine is idle, the spindle is off and the probe input is not active already. Each step gets a check when the machine has done it; Stop holds the motion. The result shows the measured values and, if chosen, sets the work offset.
+
+Each touch is made twice: a first pass finds the surface, the probe backs off by the release distance, waits a moment, and touches again slowly. Only the slow touch is measured. Offsets are set from the point where the probe touched, as Grbl reports it, and the probe retracts to a distance measured from that point too.
+
 ## Known limitations of the alpha
 
-- **No probe wizard yet.** It comes in a later alpha. Use cncjs macros (MDI tab) for probing until then.
+- **Probing on Grbl only**, for now. Probe sizes, distances and results are in millimeters, also when the machine runs in inches. A tool setter and tool length measurement come later.
 - **Travel check on Grbl only.** The outline of the machine's travel in the toolpath view, and the check whether a program fits, use Grbl's `$130`–`$132` and assume the default homing setup (machine coordinates from `-max` to `0`). Marlin, Smoothieware and TinyG get no outline and no check, because cncjs doesn't read their travel limits.
 - **Files: no folders yet.** You can browse subfolders of the watch folder, but upload, rename and delete work only in the top folder, and folders can't be created or deleted. This needs a change in cncjs.
 - **No G-code listing**, no "start at line" and no pinch zoom in the toolpath view yet.
