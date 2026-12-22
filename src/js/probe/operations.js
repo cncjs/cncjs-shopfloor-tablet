@@ -1,0 +1,400 @@
+/*
+ * Probing operations: each one turns a profile and the job's parameters
+ * into a plan, a list of steps as data. A dialect (grbl-dialect.js) turns
+ * the plan into G-code for one kind of controller, and computeResults()
+ * works out the same values from the contacts the controller reports, for
+ * showing them.
+ *
+ * Kept free of the DOM so it can be unit tested.
+ *
+ * Coordinates: every contact is a machine position, as Grbl reports it in
+ * [PRB:...]. The plan sets work offsets with G10 L2, which takes the origin
+ * in machine coordinates, so nothing depends on where the tool happens to be
+ * when the offset is set. All lengths are in millimeters.
+ *
+ * Steps:
+ *   { kind: 'probe', axis, distance, feed }  probe relative to here; contact stops it
+ *   { kind: 'move', axis, distance, feed }   relative move; feed null for a rapid
+ *   { kind: 'store', name, axis }            keep the last contact's position
+ *   { kind: 'goto', axis, expr }             machine position from an expression
+ *   { kind: 'origin', wcs, values }          set the work offset origin, { X: expr, ... }
+ * Each step also has `say`, a short description for the operator.
+ *
+ * Expressions use numbers, + - * / and parentheses, and $name for a stored
+ * contact position, e.g. '($xm+$xp)/2'.
+ *
+ * The operations, the fast probe with an optional slow one, and the bore
+ * method (probe one wall, cross to the other, go to the middle) follow the
+ * Probe Wizard in Mitch Bradley's WebUI-tablet-extension; its G-code is for
+ * FluidNC, so none of it is copied here.
+ */
+
+import { canDo, PROBE_KINDS } from './profiles.js';
+
+/** Work coordinate systems and their P number for G10. */
+const WCS_NUMBER = Object.freeze({ G54: 1, G55: 2, G56: 3, G57: 4, G58: 5, G59: 6 });
+
+/** Edges of the stock and the direction the probe moves to reach each. */
+export const EDGES = Object.freeze({
+    left: { axis: 'X', dir: 1, label: 'Left edge (X min)' },
+    right: { axis: 'X', dir: -1, label: 'Right edge (X max)' },
+    front: { axis: 'Y', dir: 1, label: 'Front edge (Y min)' },
+    back: { axis: 'Y', dir: -1, label: 'Back edge (Y max)' },
+});
+
+/**
+ * Corners of the stock and the directions toward the stock from outside
+ * the corner. From inside a pocket the probe moves the other way.
+ */
+export const CORNERS = Object.freeze({
+    'front-left': { dirX: 1, dirY: 1, label: 'Front left' },
+    'front-right': { dirX: -1, dirY: 1, label: 'Front right' },
+    'back-left': { dirX: 1, dirY: -1, label: 'Back left' },
+    'back-right': { dirX: -1, dirY: -1, label: 'Back right' },
+});
+
+/** What each operation is called. */
+export const OPERATION_LABELS = Object.freeze({
+    z: 'Z surface',
+    edge: 'Edge',
+    corner: 'Corner',
+    bore: 'Bore center',
+});
+
+/** How far Z lifts after probing a surface, at least, in mm. */
+const Z_CLEARANCE = 5;
+
+const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
+const signed = (n) => (n >= 0 ? '+' : '') + fmt(n);
+
+/**
+ * @brief Returns the radius the contact point is off the touched face.
+ *
+ * A 3D probe or needle touches with its tip, a plate with the tool in the
+ * spindle, whose diameter is part of the job.
+ *
+ * @param profile - a normalized profile
+ * @param params - the job's parameters (toolDiameter for a plate)
+ * @return the radius in mm
+ */
+export function contactRadius(profile, params = {}) {
+    const diameter = profile.kind === 'plate' ? Number(params.toolDiameter) || 0 : profile.tipDiameter;
+    return diameter / 2;
+}
+
+/**
+ * @brief Adds the steps that probe one face: a fast probe, and a slow one
+ *        after backing off when the profile asks for it, then keeps the
+ *        contact.
+ * @param steps - the plan to add to
+ * @param profile - a normalized profile
+ * @param axis - 'X', 'Y' or 'Z'
+ * @param dir - 1 or -1, the direction toward the face
+ * @param search - how far to look for the face, mm
+ * @param name - the name the contact position is stored under
+ */
+function touch(steps, profile, axis, dir, search, name) {
+    steps.push({
+        kind: 'probe', axis, distance: dir * search, feed: profile.fastFeed,
+        say: `Probe ${axis}${dir > 0 ? '+' : '−'} up to ${fmt(search)} mm at ${fmt(profile.fastFeed)} mm/min`,
+    });
+    if (profile.slowProbe) {
+        steps.push({
+            kind: 'move', axis, distance: -dir * profile.retract, feed: null,
+            say: `Back off ${fmt(profile.retract)} mm`,
+        });
+        steps.push({
+            kind: 'probe', axis, distance: dir * profile.retract * 2, feed: profile.slowFeed,
+            say: `Probe again slowly at ${fmt(profile.slowFeed)} mm/min`,
+        });
+    }
+    steps.push({ kind: 'store', name, axis, say: `Keep the ${axis} contact as ${name}` });
+}
+
+/**
+ * @brief Adds a relative move.
+ * @param steps - the plan to add to
+ * @param axis - the axis letter
+ * @param distance - signed distance in mm
+ * @param feed - feed in mm/min, or null for a rapid
+ */
+function move(steps, axis, distance, feed = null) {
+    if (Math.abs(distance) < 0.0005) {
+        return;
+    }
+    steps.push({
+        kind: 'move', axis, distance, feed,
+        say: `Move ${axis} ${signed(distance)} mm${feed ? ` at ${fmt(feed)} mm/min` : ''}`,
+    });
+}
+
+/**
+ * @brief Adds the step that sets the work offset origin.
+ * @param steps - the plan to add to
+ * @param wcs - 'G54' to 'G59'
+ * @param values - { X: expr, Y: expr, Z: expr }, only the axes to set
+ * @param words - what the origin is, for the description
+ */
+function setOrigin(steps, wcs, values, words) {
+    steps.push({
+        kind: 'origin', wcs, values,
+        say: `Set ${wcs} ${Object.keys(values).map((axis) => `${axis}0`).join(' ')} at ${words}`,
+    });
+}
+
+/**
+ * The operations. Each has `validate(profile, params)` returning a list of
+ * problems (empty when it can run) and `build(profile, params)` returning
+ * { steps, measures }, where measures are values worth showing after the run:
+ * [{ label, expr }].
+ */
+const OPERATIONS = {
+    z: {
+        validate: () => [],
+        build(profile, params) {
+            const steps = [];
+            touch(steps, profile, 'Z', -1, profile.search, 'zc');
+            const thickness = profile.kind === 'plate' ? profile.thickness : 0;
+            const surface = thickness ? `$zc-${fmt(thickness)}` : '$zc';
+            if (params.setOrigin !== false) {
+                setOrigin(steps, params.wcs, { Z: surface },
+                    thickness ? `the surface, ${fmt(thickness)} mm below the contact` : 'the contact');
+            }
+            // Lift clear, so a plate can be taken away.
+            move(steps, 'Z', Math.max(profile.retract, Z_CLEARANCE));
+            return { steps, measures: [{ label: 'Surface Z (machine)', expr: surface }] };
+        },
+    },
+
+    edge: {
+        validate(profile, params) {
+            return EDGES[params.edge] ? [] : ['Choose an edge.'];
+        },
+        build(profile, params) {
+            const { axis, dir, label } = EDGES[params.edge];
+            const steps = [];
+            touch(steps, profile, axis, dir, profile.search, 'ec');
+            const offset = contactRadius(profile, params) + (profile.kind === 'plate' ? profile.wall : 0);
+            const face = offset ? `$ec${dir > 0 ? '+' : '-'}${fmt(offset)}` : '$ec';
+            if (params.setOrigin !== false) {
+                setOrigin(steps, params.wcs, { [axis]: face }, `the ${label.toLowerCase()}`);
+            }
+            move(steps, axis, -dir * Math.max(profile.retract, 1));
+            return { steps, measures: [{ label: `${label} (machine ${axis})`, expr: face }] };
+        },
+    },
+
+    corner: {
+        validate(profile, params) {
+            const problems = [];
+            if (!CORNERS[params.corner]) {
+                problems.push('Choose a corner.');
+            }
+            if (!params.inside && !(Number(params.offset) > 0)) {
+                problems.push('Set how far to move along the stock before probing.');
+            }
+            return problems;
+        },
+        build(profile, params) {
+            const corner = CORNERS[params.corner];
+            const sign = params.inside ? -1 : 1;
+            const dirX = sign * corner.dirX;
+            const dirY = sign * corner.dirY;
+            const steps = [];
+            if (params.inside) {
+                // Inside a pocket: both walls are straight ahead.
+                touch(steps, profile, 'X', dirX, profile.search, 'cx');
+                move(steps, 'X', -dirX * Math.max(profile.retract, 1));
+                touch(steps, profile, 'Y', dirY, profile.search, 'cy');
+                move(steps, 'Y', -dirY * Math.max(profile.retract, 1));
+            } else {
+                // Outside, from beyond the corner: slide along the side of the
+                // stock before probing each face, and back again, so the probe
+                // passes the corner in clear air.
+                const offset = Number(params.offset);
+                const backOff = Math.max(profile.retract, 1);
+                move(steps, 'Y', dirY * offset, profile.moveFeed);
+                touch(steps, profile, 'X', dirX, profile.search, 'cx');
+                move(steps, 'X', -dirX * backOff);
+                move(steps, 'Y', -dirY * offset, profile.moveFeed);
+                move(steps, 'X', dirX * (backOff + offset), profile.moveFeed);
+                touch(steps, profile, 'Y', dirY, profile.search, 'cy');
+                move(steps, 'Y', -dirY * backOff);
+            }
+            const r = contactRadius(profile, params);
+            const face = (name, dir) => (r ? `$${name}${dir > 0 ? '+' : '-'}${fmt(r)}` : `$${name}`);
+            const x = face('cx', dirX);
+            const y = face('cy', dirY);
+            if (params.setOrigin !== false) {
+                setOrigin(steps, params.wcs, { X: x, Y: y },
+                    `the ${corner.label.toLowerCase()} corner${params.inside ? ' of the pocket' : ''}`);
+            }
+            return { steps, measures: [{ label: 'Corner X (machine)', expr: x }, { label: 'Corner Y (machine)', expr: y }] };
+        },
+    },
+
+    bore: {
+        validate(profile, params) {
+            return ['X', 'Y', 'XY'].includes(params.axes) ? [] : ['Choose X, Y or both.'];
+        },
+        build(profile, params) {
+            const steps = [];
+            const measures = [];
+            const center = {};
+            const tip = 2 * contactRadius(profile, params);
+            for (const axis of params.axes.split('')) {
+                const a = axis.toLowerCase();
+                // The first wall, then across the hole to the other one; the
+                // middle of any chord is the center in that axis, so starting
+                // off center is fine.
+                touch(steps, profile, axis, -1, profile.search, `${a}m`);
+                move(steps, axis, Math.max(profile.retract, 1));
+                touch(steps, profile, axis, 1, 2 * profile.search + Math.max(profile.retract, 1), `${a}p`);
+                center[axis] = `($${a}m+$${a}p)/2`;
+                steps.push({ kind: 'goto', axis, expr: center[axis], say: `Move to the middle in ${axis}` });
+                measures.push({ label: `Center ${axis} (machine)`, expr: center[axis] });
+                measures.push({ label: `Diameter in ${axis}`, expr: `$${a}p-$${a}m${tip ? `+${fmt(tip)}` : ''}` });
+            }
+            if (params.setOrigin) {
+                setOrigin(steps, params.wcs, center, 'the center');
+            }
+            return { steps, measures };
+        },
+    },
+};
+
+/**
+ * @brief Checks whether an operation can run with a profile and parameters.
+ * @param operation - a name from OPERATIONS in profiles.js
+ * @param profile - a normalized profile
+ * @param params - the job's parameters
+ * @return a list of problems for the operator; empty when it can run
+ */
+export function validate(operation, profile, params = {}) {
+    const op = OPERATIONS[operation];
+    if (!op) {
+        return ['Choose an operation.'];
+    }
+    if (!profile) {
+        return ['Choose a probe.'];
+    }
+    if (!canDo(profile, operation)) {
+        return [`${profile.name} (${PROBE_KINDS[profile.kind].toLowerCase()}) is not set up for ${OPERATION_LABELS[operation].toLowerCase()}.`];
+    }
+    const problems = [];
+    if (!WCS_NUMBER[params.wcs]) {
+        problems.push('Choose a work offset (G54 to G59).');
+    }
+    if (profile.slowProbe && !(profile.retract > 0)) {
+        problems.push('The slow probe needs a back-off distance (Retract) above 0.');
+    }
+    return problems.concat(op.validate(profile, params));
+}
+
+/**
+ * @brief Builds the plan for an operation.
+ * @param operation - a name from OPERATIONS in profiles.js
+ * @param profile - a normalized profile
+ * @param params - the job's parameters: wcs, setOrigin, and per operation
+ *        edge, corner + inside + offset, axes, toolDiameter (plate)
+ * @return { operation, wcs, steps, measures, problems }; steps is empty when
+ *         there are problems
+ */
+export function buildPlan(operation, profile, params = {}) {
+    const problems = validate(operation, profile, params);
+    if (problems.length) {
+        return { operation, wcs: params.wcs, steps: [], measures: [], problems };
+    }
+    const { steps, measures } = OPERATIONS[operation].build(profile, params);
+    return { operation, wcs: params.wcs, steps, measures, problems };
+}
+
+/**
+ * @brief Returns the P number G10 uses for a work offset.
+ * @param wcs - 'G54' to 'G59'
+ * @return 1 to 6
+ */
+export function wcsNumber(wcs) {
+    return WCS_NUMBER[wcs];
+}
+
+/**
+ * @brief Evaluates a plan expression.
+ * @param expr - numbers, + - * / and parentheses, $name references
+ * @param values - the stored positions by name
+ * @return the value, or NaN when a name is missing or the expression is bad
+ */
+export function evaluate(expr, values = {}) {
+    const tokens = String(expr).match(/\$[a-z][a-z0-9]*|\d+(?:\.\d+)?|\.\d+|[-+*/()]|\S/gi) || [];
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const next = () => tokens[pos++];
+    const primary = () => {
+        const token = next();
+        if (token === '(') {
+            const value = sum();
+            return next() === ')' ? value : NaN;
+        }
+        if (token === '-') {
+            return -primary();
+        }
+        if (token === '+') {
+            return primary();
+        }
+        if (token?.[0] === '$') {
+            const value = values[token.slice(1)];
+            return typeof value === 'number' ? value : NaN;
+        }
+        return /^(\d|\.)/.test(token ?? '') ? Number(token) : NaN;
+    };
+    const product = () => {
+        let value = primary();
+        while (peek() === '*' || peek() === '/') {
+            value = next() === '*' ? value * primary() : value / primary();
+        }
+        return value;
+    };
+    const sum = () => {
+        let value = product();
+        while (peek() === '+' || peek() === '-') {
+            value = next() === '+' ? value + product() : value - product();
+        }
+        return value;
+    };
+    const value = sum();
+    return pos === tokens.length ? value : NaN;
+}
+
+/**
+ * @brief Works out the values of a plan from the contacts of a run.
+ * @param plan - a plan from buildPlan()
+ * @param contacts - machine positions in mm, { x, y, z }, one per probe step
+ *        in the order of the plan, as far as the run got
+ * @return { values, measures: [{ label, value }], origin: { axis: value } };
+ *         values not reached are NaN
+ */
+export function computeResults(plan, contacts = []) {
+    const values = {};
+    let probes = 0;
+    for (const step of plan.steps) {
+        if (step.kind === 'probe') {
+            probes += 1;
+        } else if (step.kind === 'store') {
+            const contact = contacts[probes - 1];
+            const value = Number(contact?.[step.axis.toLowerCase()]);
+            if (contact && Number.isFinite(value)) {
+                values[step.name] = value;
+            }
+        }
+    }
+    const origin = {};
+    for (const step of plan.steps) {
+        if (step.kind === 'origin') {
+            for (const [axis, expr] of Object.entries(step.values)) {
+                origin[axis] = evaluate(expr, values);
+            }
+        }
+    }
+    const measures = plan.measures.map(({ label, expr }) => ({ label, value: evaluate(expr, values) }));
+    return { values, measures, origin };
+}
