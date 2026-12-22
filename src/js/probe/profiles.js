@@ -38,6 +38,9 @@ const KIND_OPERATIONS = Object.freeze({
     needle: ['z', 'edge', 'corner', 'bore'],
 });
 
+/** How much further than the release distance the slow pass looks, mm. */
+export const SLOW_SEARCH_MARGIN = 1;
+
 /** Values a new profile starts with. */
 const DEFAULTS = Object.freeze({
     name: '',
@@ -46,10 +49,10 @@ const DEFAULTS = Object.freeze({
     wall: 0,              // plate: wall between the touched face and the stock, for an edge
     tipDiameter: 0,       // 3D probe and needle: effective tip diameter; a plate uses the tool's
     fastFeed: 100,
-    slowFeed: 25,
-    slowProbe: true,      // probe again slowly after backing off
-    search: 15,           // how far a probe looks for contact
-    retract: 1,           // back-off after a contact and before a slow probe; must release the probe
+    slowFeed: 25,         // the second, measuring pass
+    search: 15,           // how far the first pass looks for contact
+    release: 1,           // back-off between the passes: just enough to free the probe
+    retract: 5,           // how far to move away after the measurement
     moveFeed: 500,        // feed for moves at probing depth (corner), so a touch is slow
     checkContinuity: false,
     conductiveOnly: false,
@@ -89,6 +92,8 @@ export function normalizeProfile(value = {}) {
         return Number.isFinite(n) && n >= min ? n : DEFAULTS[key];
     };
     const flag = (key) => (typeof value[key] === 'boolean' ? value[key] : DEFAULTS[key]);
+    const tipDiameter = number('tipDiameter', 0);
+    const release = Number(value.release);
     const possible = kindOperations(kind);
     const operations = Array.isArray(value.operations)
         ? possible.filter((op) => value.operations.includes(op))
@@ -100,11 +105,11 @@ export function normalizeProfile(value = {}) {
         operations,
         thickness: number('thickness', 0),
         wall: number('wall', 0),
-        tipDiameter: number('tipDiameter', 0),
+        tipDiameter,
         fastFeed: number('fastFeed', 0.001),
         slowFeed: number('slowFeed', 0.001),
-        slowProbe: flag('slowProbe'),
         search: number('search', 0.001),
+        release: Number.isFinite(release) && release > 0 ? release : defaultRelease(kind, tipDiameter),
         retract: number('retract', 0),
         moveFeed: number('moveFeed', 0.001),
         checkContinuity: flag('checkContinuity'),
@@ -115,6 +120,20 @@ export function normalizeProfile(value = {}) {
 }
 
 /**
+ * @brief Returns the usual release distance for a probe.
+ *
+ * A 3D probe needs to move back about three quarters of its tip diameter to
+ * free the stylus; a plate or needle switch frees within a millimeter.
+ *
+ * @param kind - a key of PROBE_KINDS
+ * @param tipDiameter - the effective tip diameter, mm
+ * @return the release distance in mm
+ */
+export function defaultRelease(kind, tipDiameter) {
+    return kind === 'probe3d' && tipDiameter > 0 ? Math.round(tipDiameter * 0.75 * 100) / 100 : DEFAULTS.release;
+}
+
+/**
  * @brief Makes the profile a new user starts with, for each kind.
  * @param kind - a key of PROBE_KINDS
  * @return a profile with values typical for that kind
@@ -122,7 +141,7 @@ export function normalizeProfile(value = {}) {
 export function defaultProfile(kind) {
     const typical = {
         // A rigid plate has no give, so its first touch is slower than a 3D probe's.
-        plate: { checkContinuity: true, thickness: 20, fastFeed: 50 },
+        plate: { checkContinuity: true, thickness: 20, fastFeed: 50, retract: 10 },
         probe3d: { tipDiameter: 2, slowFeed: 20 },
         needle: { tipDiameter: 1, conductiveOnly: true, checkContinuity: true },
     };
