@@ -533,8 +533,8 @@
                     <span class="grow"><span style="display: block">Spindle must be off</span><span class="label">Refuse to probe while the spindle runs.</span></span>
                     <button id="profile-spindle-off" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Spindle must be off"></button>
                 </div>
-                <div class="profile-field wide"><span class="label">Probe input (Grbl $6)</span><div id="profile-input-seg" class="seg" role="group" aria-label="Probe input"></div></div>
-                <p class="label wide" style="margin: 0">Normally open and normally closed probes need $6 set differently. If you choose one, the Probe tab warns when the controller is set the other way.</p>
+                <div class="profile-field wide"><span class="label">Switch</span><div id="profile-input-seg" class="seg" role="group" aria-label="Switch type"></div></div>
+                <p class="label wide" style="margin: 0">Most touch plates and many 3D probes are normally open. Grbl has one probe input with one $6 setting, so a probe and a tool setter on it must be of the same type.</p>
             </div>
             <p id="profile-error" class="label error-text" role="alert" style="margin: 0" hidden></p>
             <div class="row">

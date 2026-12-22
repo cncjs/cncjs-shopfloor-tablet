@@ -7,7 +7,7 @@
  */
 
 import { $, $$, el } from '../dom.js';
-import { PROBE_KINDS, defaultProfile, kindOperations, normalizeProfile } from '../probe/profiles.js';
+import { PROBE_KINDS, SWITCH_TYPES, defaultProfile, kindOperations, normalizeProfile } from '../probe/profiles.js';
 import { OPERATION_LABELS } from '../probe/operations.js';
 
 const KIND_HINTS = {
@@ -15,8 +15,6 @@ const KIND_HINTS = {
     probe3d: 'A touch probe in the spindle: Z, edges, corners and bores.',
     needle: 'A thin insulated needle for tight spots; works only on metal (conductive) workpieces.',
 };
-
-const INPUT_CHOICES = [[null, 'Don\'t check'], [false, 'Normal ($6=0)'], [true, 'Inverted ($6=1)']];
 
 const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
 
@@ -178,11 +176,11 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
                 renderEditor();
             },
         }, OPERATION_LABELS[op])));
-        inputSeg.replaceChildren(...INPUT_CHOICES.map(([value, label]) => el('button', {
+        inputSeg.replaceChildren(...Object.entries(SWITCH_TYPES).map(([value, label]) => el('button', {
             type: 'button',
-            'aria-pressed': draft.invertedInput === value ? 'true' : 'false',
+            'aria-pressed': draft.switchType === value ? 'true' : 'false',
             onclick: () => {
-                draft.invertedInput = value;
+                draft.switchType = value;
                 renderEditor();
             },
         }, label)));

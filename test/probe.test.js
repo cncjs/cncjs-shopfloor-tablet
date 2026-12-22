@@ -13,20 +13,23 @@ const probe3d = normalizeProfile({ id: 'p3d', kind: 'probe3d', tipDiameter: 2, s
 // Runs a plan's G-code the way cncjs would and returns what was set: walks
 // the lines, takes the next contact for each G38.2, evaluates %global
 // assignments and [expr] with the stored values.
-function simulate(lines, contacts) {
-    const global = {};
-    const params = { PRB: {} };
+function simulate(lines, contacts, state = { global: {}, params: { PRB: {} } }) {
+    const { global, params } = state;
     const offsets = [];
     const gotos = [];
     let index = 0;
     const evalJs = (expr) => Function('global', 'params', `return (${expr});`)(global, params);
     for (const line of lines) {
-        if (line.startsWith('%global.')) {
-            const [name, expr] = line.slice('%global.'.length).split('=');
-            global[name] = evalJs(expr);
+        if (line === '%params.PRB.result=0') {
+            params.PRB.result = 0;
+        } else if (line.startsWith('%global.')) {
+            const at = line.indexOf('=');
+            global[line.slice('%global.'.length, at)] = evalJs(line.slice(at + 1));
         } else if (/G38\.2/.test(line)) {
             const c = contacts[index++];
-            params.PRB = { x: String(c.x), y: String(c.y), z: String(c.z), result: 1 };
+            if (c) {
+                params.PRB = { x: String(c.x), y: String(c.y), z: String(c.z), result: 1 };
+            }
         } else if (/^G10 L2/.test(line) || /G53 G0/.test(line)) {
             const values = {};
             for (const [, axis, expr] of line.matchAll(/([XYZ])\[([^\]]+)\]/g)) {
@@ -35,7 +38,7 @@ function simulate(lines, contacts) {
             (/^G10/.test(line) ? offsets : gotos).push(values);
         }
     }
-    return { global, offsets, gotos, probes: index };
+    return { global, offsets, gotos, probes: index, state };
 }
 
 test('profiles take defaults and keep the operations to what the kind can do', () => {
@@ -46,7 +49,10 @@ test('profiles take defaults and keep the operations to what the kind can do', (
     assert.match(p.id, /^p-/);
     assert.deepEqual(kindOperations('probe3d'), ['z', 'edge', 'corner', 'bore']);
     assert.equal(normalizeProfile({ kind: 'nonsense' }).kind, 'plate');
-    assert.equal(normalizeProfile({ invertedInput: 'yes' }).invertedInput, null);
+    assert.equal(normalizeProfile({ switchType: 'maybe' }).switchType, 'NO');
+    assert.equal(normalizeProfile({ switchType: 'NC' }).switchType, 'NC');
+    assert.equal(defaultProfile('plate').fastFeed, 50);
+    assert.equal(defaultProfile('probe3d').retract, 1);
     assert.equal(canDo(defaultProfile('plate'), 'corner'), false);
     assert.equal(canDo(defaultProfile('needle'), 'bore'), true);
     assert.equal(defaultProfile('needle').conductiveOnly, true);
@@ -84,8 +90,10 @@ test('Z with a plate sets the surface the plate thickness below the contact', ()
     const plan = buildPlan('z', plate, { wcs: 'G55' });
     const lines = toGcode(plan);
     assert.equal(lines[1], 'G21');
+    assert.equal(lines[2], '%global.probe_zc=0/0');
     assert.ok(lines.includes('G91 G38.2 Z-15 F100'));
-    assert.ok(lines.includes('%global.probe_zc=+params.PRB.z'));
+    assert.equal(lines[lines.indexOf('G91 G38.2 Z-15 F100') - 1], '%params.PRB.result=0');
+    assert.ok(lines.includes('%global.probe_zc=params.PRB.result==1?+params.PRB.z:0/0'));
     assert.ok(lines.includes('G10 L2 P2 Z[global.probe_zc-20]'));
     assert.ok(lines.includes('G91 G0 Z5'), 'lifts clear of the plate');
     assert.equal(lines.at(-1), 'G90');
@@ -128,16 +136,16 @@ test('an edge with a plate uses the tool diameter and the plate wall', () => {
 
 test('an outside corner slides along the stock before each face', () => {
     const plan = buildPlan('corner', probe3d, { wcs: 'G54', corner: 'front-left', offset: 10 });
-    const lines = toGcode(plan).filter((l) => !l.startsWith(';'));
+    const lines = toGcode(plan).filter((l) => !l.startsWith(';') && !l.startsWith('%params') && !l.endsWith('=0/0'));
     assert.deepEqual(lines.slice(1, 9), [
         'G91 G1 Y10 F500',
         'G91 G38.2 X10 F100',
-        '%global.probe_cx=+params.PRB.x',
+        '%global.probe_cx=params.PRB.result==1?+params.PRB.x:0/0',
         'G91 G0 X-2',
         'G91 G1 Y-10 F500',
         'G91 G1 X12 F500',
         'G91 G38.2 Y10 F100',
-        '%global.probe_cy=+params.PRB.y',
+        '%global.probe_cy=params.PRB.result==1?+params.PRB.y:0/0',
     ]);
     const run = simulate(toGcode(plan), [{ x: -100, y: 0, z: 0 }, { x: 0, y: -80, z: 0 }]);
     assert.deepEqual(run.offsets, [{ X: -99, Y: -79 }]);
@@ -172,7 +180,7 @@ test('contacts reported in inches are converted, and the modal state is put back
     const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }), {
         reportInches: true, modal: { units: 'G20', distance: 'G91' },
     });
-    assert.ok(lines.includes('%global.probe_zc=+params.PRB.z*25.4'));
+    assert.ok(lines.includes('%global.probe_zc=params.PRB.result==1?+params.PRB.z*25.4:0/0'));
     assert.deepEqual(lines.slice(-2), ['G91', 'G20']);
     assert.deepEqual(simulate(lines, [{ x: 0, y: 0, z: -1 }]).offsets, [{ Z: -25.4 }]);
 });
@@ -183,4 +191,17 @@ test('results stop where the run stopped', () => {
     assert.equal(result.values.xm, -110);
     assert.ok(result.measures.every((m) => Number.isNaN(m.value)));
     assert.deepEqual(toGcode({ steps: [] }), []);
+});
+
+test('a probe the controller rejects leaves no old contact behind', () => {
+    const plan = buildPlan('z', plate, { wcs: 'G54' });
+    const lines = toGcode(plan);
+    // A first run leaves a contact in params.PRB and in the global.
+    const first = simulate(lines, [{ x: 0, y: 0, z: -60 }]);
+    assert.deepEqual(first.offsets, [{ Z: -80 }]);
+    // In a second run the G38.2 is rejected (no new report): the offset value is NaN,
+    // which Grbl refuses as a number, instead of the old contact.
+    const second = simulate(lines, [], first.state);
+    assert.equal(first.state.params.PRB.z, '-60', 'the old report is still there');
+    assert.ok(Number.isNaN(second.offsets[0].Z));
 });
