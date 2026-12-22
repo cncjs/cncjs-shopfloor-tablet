@@ -104,6 +104,8 @@ function fromGrblLike(state) {
     const ov = Array.isArray(status.ov) ? status.ov : [];
     return {
         activeState: status.activeState || ACTIVE_STATE.UNKNOWN,
+        // Grbl's sub-state, e.g. 0 for Hold:0 (hold complete) and 1 for Hold:1 (slowing down).
+        subState: typeof status.subState === 'number' ? status.subState : null,
         mpos: toPosition(status.mpos),
         wpos: toPosition(status.wpos),
         hasWorkPosition: true,

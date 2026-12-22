@@ -11,8 +11,8 @@
 
 import { $, el } from '../dom.js';
 import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../probe/operations.js';
-import { toGcodeWithSteps } from '../probe/grbl-dialect.js';
-import { checkReadiness, contactInMm, countProbes, createRunTracker, isProbeInputActive, isSentLine } from '../probe/run.js';
+import { restoreModalLine, toGcodeWithSteps } from '../probe/grbl-dialect.js';
+import { STOP_HOLD_TIMEOUT, checkReadiness, contactInMm, countProbes, createRunTracker, isProbeInputActive, isSentLine, stopStep } from '../probe/run.js';
 import { canDo } from '../probe/profiles.js';
 import { DIAGRAM_SIZE, probeDiagram } from '../probe/diagram.js';
 import { WORK_OFFSETS } from '../jog.js';
@@ -133,7 +133,8 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         setOrigin: { z: true, edge: true, corner: true, bore: false },
     };
     let tapSeen = false;   // probe input seen active since the last run (the connection test)
-    let run = null;        // { plan, expected, contacts, lastMessageId, reportInches, failed, done }
+    let run = null;        // { plan, expected, contacts, lastMessageId, reportInches, modal, failed, stopNote, done }
+    let stopTimer = null;  // polls Grbl's state while Stop waits for the hold
 
     /**
      * @brief Returns the chosen profile, falling back to the first one.
@@ -438,7 +439,9 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         resultBox.hidden = false;
         const touches = run.contacts.length;
         if (run.failed) {
-            statusLine.textContent = `Stopped: ${run.failed}. Nothing after the failed step was done; check the offsets before you continue.`;
+            statusLine.textContent = run.stopNote
+                ? `Stopped: ${run.failed}. ${run.stopNote}`
+                : `Stopped: ${run.failed}. Nothing after the failed step was done; check the offsets before you continue.`;
         } else if (!run.done) {
             statusLine.textContent = `Probing… touch ${Math.min(touches + 1, run.expected)} of ${run.expected}.`;
         } else {
@@ -516,7 +519,9 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             acknowledgedLines: 0,
             lastMessageId: messages.length ? messages[messages.length - 1].id : 0,
             reportInches: model.get().settings?.settings?.$13 === '1',
+            modal: { ...model.get().machine.modal },
             failed: '',
+            stopNote: '',
             done: false,
         };
         connection.gcode(lines);
@@ -524,14 +529,63 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         render();
     });
 
+    /**
+     * @brief Finishes Stop: waits until the hold is complete, then resets
+     *        Grbl and puts back the modal state from before the run.
+     *
+     * The first 500 ms are skipped, so a status report from before the
+     * feed hold can't pass for a machine at rest (cncjs polls every 250 ms).
+     * A line already on its way when the feeder stopped may start after the
+     * hold arrived; a machine seen running again gets another hold.
+     * @param target - the run being stopped (its note is updated)
+     * @param modal - the modal state to put back after the reset
+     */
+    function finishStop(target, modal) {
+        clearInterval(stopTimer);
+        const started = Date.now();
+        stopTimer = setInterval(() => {
+            const elapsed = Date.now() - started;
+            if (elapsed < 500) {
+                return;
+            }
+            const machine = model.get().machine;
+            const step = stopStep(machine);
+            if (step === 'wait' && elapsed < STOP_HOLD_TIMEOUT) {
+                if (machine.activeState === 'Run') {
+                    connection.command('feedhold');
+                }
+                return;
+            }
+            clearInterval(stopTimer);
+            stopTimer = null;
+            if (step === 'reset') {
+                connection.command('reset');
+                target.stopNote = 'Grbl was reset after the machine stopped, so nothing of the probing is left to resume. Check the offsets before you continue.';
+                setTimeout(() => {
+                    if (model.get().machine.activeState === 'Idle') {
+                        connection.gcode([restoreModalLine(modal)]);
+                    }
+                }, 1000);
+            } else if (step === 'wait') {
+                target.stopNote = 'The machine is still holding. Reset in the header ends the hold; Resume would carry on with the probing.';
+            } else {
+                target.stopNote = '';
+            }
+            renderResult();
+        }, 100);
+    }
+
     stopButton.addEventListener('click', () => {
-        // Hold the motion and drop what the feeder has not sent yet. The
-        // header then offers Resume, or Reset to clear the hold.
+        // Hold the motion and drop what the feeder has not sent yet; once
+        // the axes stand still, reset Grbl (see finishStop).
         connection.command('feedhold');
         connection.command('feeder:stop');
+        const modal = run?.modal || { ...model.get().machine.modal };
         if (run) {
             run.failed = 'stopped by you';
+            run.stopNote = 'Waiting for the machine to stop…';
             run.done = true;
+            finishStop(run, modal);
         }
         renderResult();
         render();
