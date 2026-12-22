@@ -2,13 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-    canDo, defaultProfile, kindOperations, normalizeProfile, readProbeState, SCHEMA_VERSION,
+    canDo, defaultProfile, defaultRelease, kindOperations, normalizeProfile, readProbeState, SCHEMA_VERSION,
 } from '../src/js/probe/profiles.js';
 import { buildPlan, computeResults, contactRadius, evaluate, validate } from '../src/js/probe/operations.js';
 import { cncjsExpression, toGcode } from '../src/js/probe/grbl-dialect.js';
 
-const plate = normalizeProfile({ id: 'plate', kind: 'plate', thickness: 20, wall: 0, slowProbe: false, search: 15, retract: 2 });
-const probe3d = normalizeProfile({ id: 'p3d', kind: 'probe3d', tipDiameter: 2, slowProbe: false, search: 10, retract: 2 });
+const plate = normalizeProfile({ id: 'plate', kind: 'plate', thickness: 20, wall: 0, search: 15, release: 1, retract: 5, slowFeed: 25 });
+const probe3d = normalizeProfile({ id: 'p3d', kind: 'probe3d', tipDiameter: 2, search: 10, release: 1.5, retract: 2, slowFeed: 25 });
+
+// Contacts for one two-pass touch: the fast pass, then the slow one that counts.
+const touch = (fast, slow) => [fast, slow];
 
 // Runs a plan's G-code the way cncjs would and returns what was set: walks
 // the lines, takes the next contact for each G38.2, evaluates %global
@@ -51,11 +54,24 @@ test('profiles take defaults and keep the operations to what the kind can do', (
     assert.equal(normalizeProfile({ kind: 'nonsense' }).kind, 'plate');
     assert.equal(normalizeProfile({ switchType: 'maybe' }).switchType, 'NO');
     assert.equal(normalizeProfile({ switchType: 'NC' }).switchType, 'NC');
-    assert.equal(defaultProfile('plate').fastFeed, 50);
-    assert.equal(defaultProfile('probe3d').retract, 1);
     assert.equal(canDo(defaultProfile('plate'), 'corner'), false);
     assert.equal(canDo(defaultProfile('needle'), 'bore'), true);
     assert.equal(defaultProfile('needle').conductiveOnly, true);
+    assert.equal(defaultProfile('plate').fastFeed, 50);
+    assert.equal(defaultProfile('plate').retract, 10);
+});
+
+test('the release distance defaults to three quarters of a 3D probe tip, else 1 mm', () => {
+    assert.equal(defaultRelease('probe3d', 2), 1.5);
+    assert.equal(defaultRelease('probe3d', 0), 1);
+    assert.equal(defaultRelease('plate', 6), 1);
+    assert.equal(defaultProfile('probe3d').release, 1.5);
+    // A profile saved before the release distance existed gets the default;
+    // its back-off value stays as the retract.
+    const old = normalizeProfile({ kind: 'probe3d', tipDiameter: 4, retract: 2, slowProbe: false });
+    assert.equal(old.release, 3);
+    assert.equal(old.retract, 2);
+    assert.equal('slowProbe' in old, false);
 });
 
 test('stored probe data is read even when missing or partial', () => {
@@ -81,9 +97,27 @@ test('validation explains what is missing', () => {
     assert.match(validate('z', plate, { wcs: 'G60' })[0], /work offset/);
     assert.deepEqual(validate('edge', probe3d, { wcs: 'G54' }), ['Choose an edge.']);
     assert.deepEqual(validate('corner', probe3d, { wcs: 'G54', corner: 'front-left' }), ['Set how far to move along the stock before probing.']);
-    const noRetract = normalizeProfile({ kind: 'probe3d', slowProbe: true, retract: 0 });
-    assert.match(validate('z', noRetract, { wcs: 'G54' })[0], /back-off/);
+    assert.match(validate('z', { ...plate, release: 0 }, { wcs: 'G54' })[0], /release distance/);
     assert.deepEqual(buildPlan('bore', probe3d, { wcs: 'G54' }).steps, []);
+});
+
+test('every touch has two passes, and only the slow one counts', () => {
+    const plan = buildPlan('z', plate, { wcs: 'G54' });
+    const lines = toGcode(plan);
+    const probes = lines.filter((l) => l.includes('G38.2'));
+    assert.deepEqual(probes, ['G91 G38.2 Z-15 F100', 'G91 G38.2 Z-2 F25']);
+    const backOff = lines.indexOf('G91 G0 Z1');
+    assert.ok(backOff > lines.indexOf(probes[0]) && backOff < lines.indexOf(probes[1]), 'backs off by the release distance in between');
+    const contacts = touch({ x: 0, y: 0, z: -60.2 }, { x: 0, y: 0, z: -60.05 });
+    assert.deepEqual(simulate(lines, contacts).offsets, [{ Z: -80.05 }]);
+    assert.equal(computeResults(plan, contacts).origin.Z, -80.05);
+});
+
+test('the slow pass looks 1 mm past the release distance, however large it is', () => {
+    const far = normalizeProfile({ ...probe3d, release: 6 });
+    const lines = toGcode(buildPlan('edge', far, { wcs: 'G54', edge: 'left' }));
+    assert.ok(lines.includes('G91 G0 X-6'));
+    assert.ok(lines.includes('G91 G38.2 X7 F25'));
 });
 
 test('Z with a plate sets the surface the plate thickness below the contact', () => {
@@ -95,82 +129,68 @@ test('Z with a plate sets the surface the plate thickness below the contact', ()
     assert.equal(lines[lines.indexOf('G91 G38.2 Z-15 F100') - 1], '%params.PRB.result=0');
     assert.ok(lines.includes('%global.probe_zc=params.PRB.result==1?+params.PRB.z:0/0'));
     assert.ok(lines.includes('G10 L2 P2 Z[global.probe_zc-20]'));
-    assert.ok(lines.includes('G91 G0 Z5'), 'lifts clear of the plate');
+    assert.equal(lines.at(-2), 'G91 G0 Z5', 'lifts by the retract');
     assert.equal(lines.at(-1), 'G90');
-    const run = simulate(lines, [{ x: -100, y: -50, z: -60 }]);
-    assert.deepEqual(run.offsets, [{ Z: -80 }]);
-    assert.deepEqual(computeResults(plan, [{ x: -100, y: -50, z: -60 }]).origin, { Z: -80 });
-});
-
-test('a slow probe backs off and probes again, and the slow contact counts', () => {
-    const slow = normalizeProfile({ ...plate, slowProbe: true, slowFeed: 20, retract: 2 });
-    const plan = buildPlan('z', slow, { wcs: 'G54' });
-    const lines = toGcode(plan);
-    const probes = lines.filter((l) => l.includes('G38.2'));
-    assert.deepEqual(probes, ['G91 G38.2 Z-15 F100', 'G91 G38.2 Z-4 F20']);
-    assert.ok(lines.indexOf('G91 G0 Z2') > lines.indexOf(probes[0]));
-    const contacts = [{ x: 0, y: 0, z: -60.2 }, { x: 0, y: 0, z: -60.05 }];
-    assert.deepEqual(simulate(lines, contacts).offsets, [{ Z: -80.05 }]);
-    assert.equal(computeResults(plan, contacts).origin.Z, -80.05);
+    const contacts = touch({ x: -100, y: -50, z: -60.3 }, { x: -100, y: -50, z: -60 });
+    assert.deepEqual(simulate(lines, contacts).offsets, [{ Z: -80 }]);
+    assert.deepEqual(computeResults(plan, contacts).origin, { Z: -80 });
 });
 
 test('an edge is offset by the tip radius toward the stock', () => {
-    const left = buildPlan('edge', probe3d, { wcs: 'G54', edge: 'left' });
-    const leftLines = toGcode(left);
+    const leftLines = toGcode(buildPlan('edge', probe3d, { wcs: 'G54', edge: 'left' }));
     assert.ok(leftLines.includes('G91 G38.2 X10 F100'));
-    assert.deepEqual(simulate(leftLines, [{ x: -150, y: 0, z: 0 }]).offsets, [{ X: -149 }]);
+    assert.deepEqual(simulate(leftLines, touch({ x: -149.9, y: 0, z: 0 }, { x: -150, y: 0, z: 0 })).offsets, [{ X: -149 }]);
 
-    const back = buildPlan('edge', probe3d, { wcs: 'G54', edge: 'back' });
-    const backLines = toGcode(back);
+    const backLines = toGcode(buildPlan('edge', probe3d, { wcs: 'G54', edge: 'back' }));
     assert.ok(backLines.includes('G91 G38.2 Y-10 F100'));
-    assert.deepEqual(simulate(backLines, [{ x: 0, y: -20, z: 0 }]).offsets, [{ Y: -21 }]);
-    assert.ok(backLines.includes('G91 G0 Y2'), 'backs off away from the stock');
+    assert.deepEqual(simulate(backLines, touch({ x: 0, y: -20.1, z: 0 }, { x: 0, y: -20, z: 0 })).offsets, [{ Y: -21 }]);
+    assert.equal(backLines.at(-2), 'G91 G0 Y2', 'retracts away from the stock');
 });
 
 test('an edge with a plate uses the tool diameter and the plate wall', () => {
     const block = normalizeProfile({ ...plate, wall: 5 });
     assert.equal(contactRadius(block, { toolDiameter: 6 }), 3);
     const lines = toGcode(buildPlan('edge', block, { wcs: 'G54', edge: 'right', toolDiameter: 6 }));
-    assert.deepEqual(simulate(lines, [{ x: -40, y: 0, z: 0 }]).offsets, [{ X: -48 }]);
+    assert.deepEqual(simulate(lines, touch({ x: -40, y: 0, z: 0 }, { x: -40, y: 0, z: 0 })).offsets, [{ X: -48 }]);
 });
 
 test('an outside corner slides along the stock before each face', () => {
     const plan = buildPlan('corner', probe3d, { wcs: 'G54', corner: 'front-left', offset: 10 });
-    const lines = toGcode(plan).filter((l) => !l.startsWith(';') && !l.startsWith('%params') && !l.endsWith('=0/0'));
-    assert.deepEqual(lines.slice(1, 9), [
-        'G91 G1 Y10 F500',
-        'G91 G38.2 X10 F100',
-        '%global.probe_cx=params.PRB.result==1?+params.PRB.x:0/0',
-        'G91 G0 X-2',
-        'G91 G1 Y-10 F500',
-        'G91 G1 X12 F500',
-        'G91 G38.2 Y10 F100',
-        '%global.probe_cy=params.PRB.result==1?+params.PRB.y:0/0',
+    const moves = toGcode(plan).filter((l) => /^G91 G[01] /.test(l) && !l.includes('G38'));
+    assert.deepEqual(moves, [
+        'G91 G1 Y10 F500',      // along the left face
+        'G91 G0 X-1.5',         // release, first touch
+        'G91 G0 X-2',           // away from the left face
+        'G91 G1 Y-10 F500',     // back beside the corner
+        'G91 G1 X12 F500',      // in front of the front face
+        'G91 G0 Y-1.5',         // release, second touch
+        'G91 G0 Y-2',           // retract
     ]);
-    const run = simulate(toGcode(plan), [{ x: -100, y: 0, z: 0 }, { x: 0, y: -80, z: 0 }]);
-    assert.deepEqual(run.offsets, [{ X: -99, Y: -79 }]);
+    const contacts = [...touch({ x: -100, y: 0, z: 0 }, { x: -100, y: 0, z: 0 }), ...touch({ x: 0, y: -80, z: 0 }, { x: 0, y: -80, z: 0 })];
+    assert.deepEqual(simulate(toGcode(plan), contacts).offsets, [{ X: -99, Y: -79 }]);
 });
 
 test('an inside corner probes toward both walls', () => {
-    const plan = buildPlan('corner', probe3d, { wcs: 'G54', corner: 'back-right', inside: true });
-    const lines = toGcode(plan);
+    const lines = toGcode(buildPlan('corner', probe3d, { wcs: 'G54', corner: 'back-right', inside: true }));
     assert.ok(lines.includes('G91 G38.2 X10 F100'));
     assert.ok(lines.includes('G91 G38.2 Y10 F100'));
-    assert.deepEqual(simulate(lines, [{ x: -10, y: 0, z: 0 }, { x: 0, y: -5, z: 0 }]).offsets, [{ X: -9, Y: -4 }]);
+    const contacts = [...touch({ x: -10, y: 0, z: 0 }, { x: -10, y: 0, z: 0 }), ...touch({ x: 0, y: -5, z: 0 }, { x: 0, y: -5, z: 0 })];
+    assert.deepEqual(simulate(lines, contacts).offsets, [{ X: -9, Y: -4 }]);
 });
 
 test('a bore finds the center and the diameter, and sets the origin only when asked', () => {
     const plan = buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY' });
     const lines = toGcode(plan);
     assert.ok(lines.includes('G91 G38.2 X-10 F100'));
-    assert.ok(lines.includes('G91 G38.2 X22 F100'), 'crosses the hole');
+    assert.ok(lines.includes('G91 G38.2 X21.5 F100'), 'crosses the hole');
     assert.ok(lines.includes('G90 G53 G0 X[(global.probe_xm+global.probe_xp)/2]'));
     assert.equal(lines.filter((l) => l.startsWith('G10')).length, 0);
-    const contacts = [{ x: -110, y: 0, z: 0 }, { x: -90, y: 0, z: 0 }, { x: 0, y: -60, z: 0 }, { x: 0, y: -44, z: 0 }];
-    const run = simulate(lines, contacts);
-    assert.deepEqual(run.gotos, [{ X: -100 }, { Y: -52 }]);
-    const result = computeResults(plan, contacts);
-    assert.deepEqual(result.measures.map((m) => m.value), [-100, 22, -52, 18]);
+    const contacts = [
+        ...touch({ x: -110, y: 0, z: 0 }, { x: -110, y: 0, z: 0 }), ...touch({ x: -90, y: 0, z: 0 }, { x: -90, y: 0, z: 0 }),
+        ...touch({ x: 0, y: -60, z: 0 }, { x: 0, y: -60, z: 0 }), ...touch({ x: 0, y: -44, z: 0 }, { x: 0, y: -44, z: 0 }),
+    ];
+    assert.deepEqual(simulate(lines, contacts).gotos, [{ X: -100 }, { Y: -52 }]);
+    assert.deepEqual(computeResults(plan, contacts).measures.map((m) => m.value), [-100, 22, -52, 18]);
 
     const zeroed = buildPlan('bore', probe3d, { wcs: 'G56', axes: 'X', setOrigin: true });
     assert.ok(toGcode(zeroed).includes('G10 L2 P3 X[(global.probe_xm+global.probe_xp)/2]'));
@@ -182,25 +202,24 @@ test('contacts reported in inches are converted, and the modal state is put back
     });
     assert.ok(lines.includes('%global.probe_zc=params.PRB.result==1?+params.PRB.z*25.4:0/0'));
     assert.deepEqual(lines.slice(-2), ['G91', 'G20']);
-    assert.deepEqual(simulate(lines, [{ x: 0, y: 0, z: -1 }]).offsets, [{ Z: -25.4 }]);
+    assert.deepEqual(simulate(lines, touch({ x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: -1 })).offsets, [{ Z: -25.4 }]);
 });
 
 test('results stop where the run stopped', () => {
     const plan = buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY' });
-    const result = computeResults(plan, [{ x: -110, y: 0, z: 0 }]);
-    assert.equal(result.values.xm, -110);
+    const result = computeResults(plan, touch({ x: -110, y: 0, z: 0 }, { x: -110.1, y: 0, z: 0 }));
+    assert.equal(result.values.xm, -110.1);
     assert.ok(result.measures.every((m) => Number.isNaN(m.value)));
     assert.deepEqual(toGcode({ steps: [] }), []);
 });
 
 test('a probe the controller rejects leaves no old contact behind', () => {
-    const plan = buildPlan('z', plate, { wcs: 'G54' });
-    const lines = toGcode(plan);
+    const lines = toGcode(buildPlan('z', plate, { wcs: 'G54' }));
     // A first run leaves a contact in params.PRB and in the global.
-    const first = simulate(lines, [{ x: 0, y: 0, z: -60 }]);
+    const first = simulate(lines, touch({ x: 0, y: 0, z: -60 }, { x: 0, y: 0, z: -60 }));
     assert.deepEqual(first.offsets, [{ Z: -80 }]);
-    // In a second run the G38.2 is rejected (no new report): the offset value is NaN,
-    // which Grbl refuses as a number, instead of the old contact.
+    // In a second run the G38.2 lines are rejected (no new report): the offset
+    // value is NaN, which Grbl refuses as a number, instead of the old contact.
     const second = simulate(lines, [], first.state);
     assert.equal(first.state.params.PRB.z, '-60', 'the old report is still there');
     assert.ok(Number.isNaN(second.offsets[0].Z));

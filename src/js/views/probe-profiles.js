@@ -7,7 +7,7 @@
  */
 
 import { $, $$, el } from '../dom.js';
-import { PROBE_KINDS, SWITCH_TYPES, defaultProfile, kindOperations, normalizeProfile } from '../probe/profiles.js';
+import { PROBE_KINDS, SWITCH_TYPES, defaultProfile, defaultRelease, kindOperations, normalizeProfile } from '../probe/profiles.js';
 import { OPERATION_LABELS } from '../probe/operations.js';
 
 const KIND_HINTS = {
@@ -35,7 +35,7 @@ export function describeProfile(profile) {
  * @brief Reads the edited values and checks them.
  * @param draft - the profile being edited, with the switches and choices
  * @param text - the typed values by field: thickness, wall, tipDiameter,
- *        fastFeed, slowFeed, search, retract, moveFeed
+ *        fastFeed, slowFeed, search, release, retract, moveFeed
  * @return { profile, problems }; profile is null when there are problems
  */
 export function readProfileForm(draft, text) {
@@ -60,12 +60,10 @@ export function readProfileForm(draft, text) {
     read('tipDiameter', 'Tip diameter', { needed: !plate });
     read('fastFeed', 'Feed', { positive: true });
     read('search', 'Search distance', { positive: true });
-    read('retract', 'Back-off');
+    read('release', 'Release distance', { positive: true });
+    read('retract', 'Retract');
     read('moveFeed', 'Move feed', { positive: true, needed: draft.operations.includes('corner') });
-    read('slowFeed', 'Slow feed', { positive: true, needed: draft.slowProbe });
-    if (draft.slowProbe && values.retract === 0) {
-        problems.push('Probing again slowly needs a back-off above 0.');
-    }
+    read('slowFeed', 'Slow feed', { positive: true });
     if (!draft.operations.length) {
         problems.push('Choose at least one use.');
     }
@@ -103,12 +101,12 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
         tipDiameter: $('#profile-tip', root),
         fastFeed: $('#profile-fast-feed', root),
         search: $('#profile-search', root),
+        release: $('#profile-release', root),
         retract: $('#profile-retract', root),
         moveFeed: $('#profile-move-feed', root),
         slowFeed: $('#profile-slow-feed', root),
     };
     const switches = {
-        slowProbe: $('#profile-slow', root),
         checkContinuity: $('#profile-continuity', root),
         conductiveOnly: $('#profile-conductive', root),
         spindleOff: $('#profile-spindle-off', root),
@@ -193,9 +191,6 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
         for (const node of $$('[data-ops]', dialog)) {
             node.hidden = !draft.operations.includes(node.dataset.ops);
         }
-        for (const node of $$('[data-slow]', dialog)) {
-            node.hidden = !draft.slowProbe;
-        }
     }
 
     /**
@@ -277,6 +272,15 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
             renderEditor();
         });
     }
+    // Until the release distance is typed, it follows the tip diameter (3D probe).
+    inputs.tipDiameter.addEventListener('input', () => {
+        const before = defaultRelease(draft.kind, draft.tipDiameter);
+        const tip = Number(inputs.tipDiameter.value.replace(',', '.'));
+        if (Number.isFinite(tip) && Number(inputs.release.value.replace(',', '.')) === before) {
+            draft.tipDiameter = tip;
+            inputs.release.value = fmt(defaultRelease(draft.kind, tip));
+        }
+    });
     saveButton.addEventListener('click', save);
     deleteButton.addEventListener('click', async () => {
         const ok = await confirm.ask({

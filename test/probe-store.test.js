@@ -67,7 +67,7 @@ test('a server error is passed on and changes nothing', async () => {
 const draft = (values) => ({ ...normalizeProfile({ kind: 'plate' }), ...values });
 const text = (values) => ({
     thickness: '20', wall: '0', tipDiameter: '', fastFeed: '100', search: '15',
-    retract: '2', moveFeed: '500', slowFeed: '25', ...values,
+    release: '1', retract: '5', moveFeed: '500', slowFeed: '25', ...values,
 });
 
 test('the form is read with commas, and only the fields the kind uses are needed', () => {
@@ -82,11 +82,11 @@ test('the form is read with commas, and only the fields the kind uses are needed
 });
 
 test('the form explains what is wrong', () => {
-    const { profile, problems } = readProfileForm(draft({ slowProbe: true, operations: [] }), text({ fastFeed: '0', retract: '0' }));
+    const { profile, problems } = readProfileForm(draft({ operations: [] }), text({ fastFeed: '0', release: '0', retract: '0' }));
     assert.equal(profile, null);
     assert.deepEqual(problems, [
         'Feed must be a number above 0.',
-        'Probing again slowly needs a back-off above 0.',
+        'Release distance must be a number above 0.',
         'Choose at least one use.',
     ]);
     const noTip = readProfileForm(draft({ kind: 'needle', operations: ['z'] }), text({ tipDiameter: '' }));

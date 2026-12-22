@@ -29,7 +29,7 @@
  * FluidNC, so none of it is copied here.
  */
 
-import { canDo, PROBE_KINDS } from './profiles.js';
+import { canDo, PROBE_KINDS, SLOW_SEARCH_MARGIN } from './profiles.js';
 
 /** Work coordinate systems and their P number for G10. */
 const WCS_NUMBER = Object.freeze({ G54: 1, G55: 2, G56: 3, G57: 4, G58: 5, G59: 6 });
@@ -61,9 +61,6 @@ export const OPERATION_LABELS = Object.freeze({
     bore: 'Bore center',
 });
 
-/** How far Z lifts after probing a surface, at least, in mm. */
-const Z_CLEARANCE = 5;
-
 const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
 const signed = (n) => (n >= 0 ? '+' : '') + fmt(n);
 
@@ -83,9 +80,12 @@ export function contactRadius(profile, params = {}) {
 }
 
 /**
- * @brief Adds the steps that probe one face: a fast probe, and a slow one
- *        after backing off when the profile asks for it, then keeps the
- *        contact.
+ * @brief Adds the steps that probe one face in two passes: a fast one to
+ *        find it, a back-off by the release distance, and a slow one that
+ *        measures; then keeps the contact of the slow pass.
+ *
+ * The slow pass looks only a little further than the release distance, so a
+ * missed contact fails quickly instead of driving on.
  * @param steps - the plan to add to
  * @param profile - a normalized profile
  * @param axis - 'X', 'Y' or 'Z'
@@ -98,16 +98,14 @@ function touch(steps, profile, axis, dir, search, name) {
         kind: 'probe', axis, distance: dir * search, feed: profile.fastFeed,
         say: `Probe ${axis}${dir > 0 ? '+' : '−'} up to ${fmt(search)} mm at ${fmt(profile.fastFeed)} mm/min`,
     });
-    if (profile.slowProbe) {
-        steps.push({
-            kind: 'move', axis, distance: -dir * profile.retract, feed: null,
-            say: `Back off ${fmt(profile.retract)} mm`,
-        });
-        steps.push({
-            kind: 'probe', axis, distance: dir * profile.retract * 2, feed: profile.slowFeed,
-            say: `Probe again slowly at ${fmt(profile.slowFeed)} mm/min`,
-        });
-    }
+    steps.push({
+        kind: 'move', axis, distance: -dir * profile.release, feed: null,
+        say: `Back off ${fmt(profile.release)} mm`,
+    });
+    steps.push({
+        kind: 'probe', axis, distance: dir * (profile.release + SLOW_SEARCH_MARGIN), feed: profile.slowFeed,
+        say: `Probe again slowly at ${fmt(profile.slowFeed)} mm/min`,
+    });
     steps.push({ kind: 'store', name, axis, say: `Keep the ${axis} contact as ${name}` });
 }
 
@@ -161,7 +159,7 @@ const OPERATIONS = {
                     thickness ? `the surface, ${fmt(thickness)} mm below the contact` : 'the contact');
             }
             // Lift clear, so a plate can be taken away.
-            move(steps, 'Z', Math.max(profile.retract, Z_CLEARANCE));
+            move(steps, 'Z', profile.retract);
             return { steps, measures: [{ label: 'Surface Z (machine)', expr: surface }] };
         },
     },
@@ -179,7 +177,7 @@ const OPERATIONS = {
             if (params.setOrigin !== false) {
                 setOrigin(steps, params.wcs, { [axis]: face }, `the ${label.toLowerCase()}`);
             }
-            move(steps, axis, -dir * Math.max(profile.retract, 1));
+            move(steps, axis, -dir * profile.retract);
             return { steps, measures: [{ label: `${label} (machine ${axis})`, expr: face }] };
         },
     },
@@ -201,25 +199,26 @@ const OPERATIONS = {
             const dirX = sign * corner.dirX;
             const dirY = sign * corner.dirY;
             const steps = [];
+            // Away from a face before moving along it, so the probe doesn't drag.
+            const backOff = Math.max(profile.retract, profile.release);
             if (params.inside) {
                 // Inside a pocket: both walls are straight ahead.
                 touch(steps, profile, 'X', dirX, profile.search, 'cx');
-                move(steps, 'X', -dirX * Math.max(profile.retract, 1));
+                move(steps, 'X', -dirX * backOff);
                 touch(steps, profile, 'Y', dirY, profile.search, 'cy');
-                move(steps, 'Y', -dirY * Math.max(profile.retract, 1));
+                move(steps, 'Y', -dirY * profile.retract);
             } else {
                 // Outside, from beyond the corner: slide along the side of the
                 // stock before probing each face, and back again, so the probe
                 // passes the corner in clear air.
                 const offset = Number(params.offset);
-                const backOff = Math.max(profile.retract, 1);
                 move(steps, 'Y', dirY * offset, profile.moveFeed);
                 touch(steps, profile, 'X', dirX, profile.search, 'cx');
                 move(steps, 'X', -dirX * backOff);
                 move(steps, 'Y', -dirY * offset, profile.moveFeed);
                 move(steps, 'X', dirX * (backOff + offset), profile.moveFeed);
                 touch(steps, profile, 'Y', dirY, profile.search, 'cy');
-                move(steps, 'Y', -dirY * backOff);
+                move(steps, 'Y', -dirY * profile.retract);
             }
             const r = contactRadius(profile, params);
             const face = (name, dir) => (r ? `$${name}${dir > 0 ? '+' : '-'}${fmt(r)}` : `$${name}`);
@@ -248,8 +247,8 @@ const OPERATIONS = {
                 // middle of any chord is the center in that axis, so starting
                 // off center is fine.
                 touch(steps, profile, axis, -1, profile.search, `${a}m`);
-                move(steps, axis, Math.max(profile.retract, 1));
-                touch(steps, profile, axis, 1, 2 * profile.search + Math.max(profile.retract, 1), `${a}p`);
+                move(steps, axis, profile.release);
+                touch(steps, profile, axis, 1, 2 * profile.search + profile.release, `${a}p`);
                 center[axis] = `($${a}m+$${a}p)/2`;
                 steps.push({ kind: 'goto', axis, expr: center[axis], say: `Move to the middle in ${axis}` });
                 measures.push({ label: `Center ${axis} (machine)`, expr: center[axis] });
@@ -285,8 +284,8 @@ export function validate(operation, profile, params = {}) {
     if (!WCS_NUMBER[params.wcs]) {
         problems.push('Choose a work offset (G54 to G59).');
     }
-    if (profile.slowProbe && !(profile.retract > 0)) {
-        problems.push('The slow probe needs a back-off distance (Retract) above 0.');
+    if (!(profile.release > 0)) {
+        problems.push('The probe needs a release distance above 0, to back off between the two passes.');
     }
     return problems.concat(op.validate(profile, params));
 }

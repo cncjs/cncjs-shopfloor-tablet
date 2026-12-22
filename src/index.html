@@ -510,15 +510,15 @@
                 <div id="profile-ops" class="row wide" role="group" aria-label="Operations" style="flex-wrap: wrap"></div>
 
                 <h3 class="profile-group wide">Probing</h3>
+                <p class="label wide" style="margin: 0">Every probe touches twice: a first pass finds the surface, then it backs off by the release distance and touches again slowly. Only the slow touch is measured.</p>
                 <label class="profile-field"><span class="label">Feed (mm/min)</span><input id="profile-fast-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Slow feed (mm/min)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Search distance (mm)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Back-off (mm)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Release distance (mm)</span><input id="profile-release" class="field mono" inputmode="decimal"></label>
+                <p class="label wide" style="margin: 0">Release: just enough to free the probe after the first touch; the slow pass then looks 1 mm further. A 3D probe usually needs about three quarters of its tip diameter. Larger values cost time: the slow pass covers them at the slow feed.</p>
+                <label class="profile-field"><span class="label">Retract (mm)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field" data-ops="corner"><span class="label">Move feed near the stock (mm/min)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
-                <div class="setting-row wide">
-                    <span class="grow"><span style="display: block">Probe again slowly</span><span class="label">After the first touch, back off and touch again slowly, for a more exact result.</span></span>
-                    <button id="profile-slow" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Probe again slowly"></button>
-                </div>
-                <label class="profile-field" data-slow><span class="label">Slow feed (mm/min)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
+                <p class="label wide" style="margin: 0">Retract: how far the probe moves away when it is done; Z lifts this much after probing a surface, so a plate can be taken away.</p>
 
                 <h3 class="profile-group wide">Safety</h3>
                 <div class="setting-row wide">
