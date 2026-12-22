@@ -14,11 +14,75 @@ import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../
 import { toGcode } from '../probe/grbl-dialect.js';
 import { checkReadiness, contactInMm, countProbes, isProbeInputActive, parseProbeReport } from '../probe/run.js';
 import { canDo } from '../probe/profiles.js';
+import { DIAGRAM_SIZE, probeDiagram } from '../probe/diagram.js';
 import { WORK_OFFSETS } from '../jog.js';
 
 const fmt = (n) => (Number.isFinite(n) ? (Math.round(n * 1000) / 1000).toFixed(3) : '—');
 
 const BORE_AXES = [['X', 'X'], ['Y', 'Y'], ['XY', 'X and Y']];
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * @brief Makes an SVG element.
+ * @param tag - the tag name
+ * @param attrs - attributes
+ * @param text - text content, for <text>
+ * @return the element
+ */
+function svgEl(tag, attrs, text) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attrs)) {
+        node.setAttribute(name, String(value));
+    }
+    if (text !== undefined) {
+        node.textContent = text;
+    }
+    return node;
+}
+
+/**
+ * @brief Draws the picture of a probing run.
+ * @param diagram - from probeDiagram()
+ * @param progress - { done, active }: touches finished, and the one going on (-1 for none)
+ * @param description - what the picture shows, for screen readers
+ * @return the <svg> element
+ */
+function drawDiagram(diagram, { done, active }, description) {
+    const svg = svgEl('svg', {
+        viewBox: `0 0 ${DIAGRAM_SIZE.width} ${DIAGRAM_SIZE.height}`, role: 'img', 'aria-label': description,
+        class: `probe-svg view-${diagram.view}`,
+    });
+    const points = (list) => list.map(([x, y]) => `${x},${y}`).join(' ');
+    for (const shape of diagram.shapes) {
+        const cls = `pd-${shape.cls}`;
+        switch (shape.kind) {
+        case 'rect':
+            svg.append(svgEl('rect', { class: cls, x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: 3 }));
+            break;
+        case 'circle':
+            svg.append(svgEl('circle', { class: cls, cx: shape.cx, cy: shape.cy, r: shape.r }));
+            break;
+        case 'line':
+            svg.append(svgEl('polyline', { class: cls, points: points(shape.points), fill: 'none' }));
+            break;
+        case 'arrow': {
+            const state = shape.touch < done ? ' done' : shape.touch === active ? ' active' : '';
+            const g = svgEl('g', { class: `${cls}${state}` });
+            g.append(svgEl('line', { x1: shape.from[0], y1: shape.from[1], x2: shape.to[0], y2: shape.to[1] }));
+            g.append(svgEl('polygon', { points: points(shape.head) }));
+            svg.append(g);
+            break;
+        }
+        case 'text':
+            svg.append(svgEl('text', { class: cls, x: shape.x, y: shape.y, 'text-anchor': shape.anchor }, shape.text));
+            break;
+        default:
+            break;
+        }
+    }
+    return svg;
+}
 
 /**
  * @brief Connects the Probe tab.
@@ -43,6 +107,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     const originHint = $('#probe-origin-hint', root);
     const stepsList = $('#probe-steps', root);
     const startHintLine = $('#probe-start-hint', root);
+    const diagramBox = $('#probe-diagram', root);
     const gcodeBox = $('#probe-gcode', root);
     const checksBox = $('#probe-checks', root);
     const runButton = $('#probe-run', root);
@@ -209,11 +274,30 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     /**
+     * @brief Draws the picture of the run, with the touches done so far.
+     * @param profile - the chosen profile
+     */
+    function renderDiagram(profile) {
+        const diagram = probeDiagram(job.operation, profile, currentParams());
+        if (!diagram) {
+            diagramBox.replaceChildren();
+            return;
+        }
+        // Each touch is two probes: the fast one and the slow one that measures.
+        const touches = run ? Math.floor(run.contacts.length / 2) : 0;
+        const progress = !run ? { done: 0, active: -1 }
+            : run.done && !run.failed ? { done: Infinity, active: -1 }
+                : { done: touches, active: run.done ? -1 : touches };
+        diagramBox.replaceChildren(drawDiagram(diagram, progress, `${OPERATION_LABELS[job.operation]}: ${startHint()}`));
+    }
+
+    /**
      * @brief Shows the steps, the G-code and what stands in the way of starting.
      */
     function renderPlan() {
         const { profile, plan, lines } = currentPlan();
         startHintLine.textContent = startHint();
+        renderDiagram(profile);
         stepsList.replaceChildren(...plan.steps.filter((step) => step.kind !== 'store').map((step) => el('li', {}, step.say)));
         gcodeBox.textContent = lines.join('\n');
         const { connection: conn, workflow, machine } = model.get();
