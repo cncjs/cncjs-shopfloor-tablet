@@ -103,15 +103,30 @@ function touch(steps, profile, axis, dir, search, name) {
         kind: 'move', axis, distance: -dir * profile.release, feed: null,
         say: `Back off ${fmt(profile.release)} mm`,
     });
-    if (profile.pause > 0) {
-        // Gives the probe time to settle and release before the measuring pass.
-        steps.push({ kind: 'dwell', seconds: profile.pause, say: `Wait ${fmt(profile.pause)} s` });
-    }
+    pause(steps, profile);
     steps.push({
         kind: 'probe', axis, distance: dir * (profile.release + SLOW_SEARCH_MARGIN), feed: profile.slowFeed,
         say: `Probe again slowly at ${fmt(profile.slowFeed)} mm/min`,
     });
     steps.push({ kind: 'store', name, axis, say: `Keep the ${axis} contact as ${name}` });
+}
+
+/**
+ * @brief Adds the profile's pause, which gives the probe time to settle and
+ *        release before the next probe starts.
+ *
+ * Used before the slow pass, and before a probe that starts right after
+ * backing off from another face (a bore's second wall, a pocket corner's
+ * second wall): Grbl refuses to start a probe while the input is still
+ * active (ALARM:4).
+ *
+ * @param steps - the plan to add to
+ * @param profile - a normalized profile
+ */
+function pause(steps, profile) {
+    if (profile.pause > 0) {
+        steps.push({ kind: 'dwell', seconds: profile.pause, say: `Wait ${fmt(profile.pause)} s` });
+    }
 }
 
 /**
@@ -235,6 +250,7 @@ const OPERATIONS = {
                 // Inside a pocket: both walls are straight ahead.
                 touch(steps, profile, 'X', dirX, profile.search, 'cx');
                 move(steps, 'X', -dirX * backOff);
+                pause(steps, profile);
                 touch(steps, profile, 'Y', dirY, profile.search, 'cy');
                 retractFrom(steps, 'Y', 'cy', dirY, profile.retract);
             } else {
@@ -278,6 +294,7 @@ const OPERATIONS = {
                 // off center is fine.
                 touch(steps, profile, axis, -1, profile.search, `${a}m`);
                 move(steps, axis, profile.release);
+                pause(steps, profile);
                 touch(steps, profile, axis, 1, 2 * profile.search + profile.release, `${a}p`);
                 center[axis] = `($${a}m+$${a}p)/2`;
                 steps.push({ kind: 'goto', axis, expr: center[axis], say: `Move to the middle in ${axis}` });

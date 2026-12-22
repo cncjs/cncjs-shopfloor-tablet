@@ -429,7 +429,12 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             }
         }
         renderResult();
-        renderPlan();
+        // When the run ends, everything that was locked during it comes back.
+        if (run.done) {
+            render();
+        } else {
+            renderPlan();
+        }
     }
 
     runButton.addEventListener('click', async () => {

@@ -242,3 +242,15 @@ test('a pause before the slow pass lets the probe release', () => {
     assert.equal(none.some((l) => l.startsWith('G4')), false);
     assert.equal(normalizeProfile({}).pause, 0.5);
 });
+
+test('a probe that starts right after backing off a wall waits first', () => {
+    const profile = normalizeProfile({ ...probe3d, pause: 2 });
+    const bore = toGcode(buildPlan('bore', profile, { wcs: 'G54', axes: 'X' }));
+    const cross = bore.indexOf('G91 G38.2 X21.5 F100');
+    const before = bore.slice(0, cross).filter((l) => !l.startsWith(';') && !l.startsWith('%'));
+    assert.deepEqual(before.slice(-2), ['G91 G0 X1.5', 'G4 P2'], 'back off, wait, then cross the hole');
+    const pocket = toGcode(buildPlan('corner', profile, { wcs: 'G54', corner: 'front-left', inside: true }));
+    const second = pocket.indexOf('G91 G38.2 Y-10 F100');
+    const prior = pocket.slice(0, second).filter((l) => !l.startsWith(';') && !l.startsWith('%'));
+    assert.equal(prior.at(-1), 'G4 P2');
+});
