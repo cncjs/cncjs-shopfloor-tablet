@@ -53,3 +53,88 @@ test('a probe that needs a connection test waits for a touch', () => {
     assert.deepEqual(result.blocking, []);
     assert.match(result.notes[0], /metal/);
 });
+
+import { createRunTracker, isSentLine, writtenLinePattern } from '../src/js/probe/run.js';
+import { toGcode } from '../src/js/probe/grbl-dialect.js';
+
+test('written lines are matched with their expressions filled in', () => {
+    assert.equal(isSentLine('; comment'), false);
+    assert.equal(isSentLine('%global.x=1'), false);
+    assert.equal(isSentLine('G21'), true);
+    const pattern = writtenLinePattern('G10 L2 P1 X[global.probe_cx-1] Y[global.probe_cy+1]');
+    assert.ok(pattern.test('G10 L2 P1 X-101.5 Y-49'));
+    assert.ok(pattern.test('G10 L2 P1 XNaN YNaN'));
+    assert.equal(pattern.test('G10 L2 P2 X-101.5 Y-49'), false);
+    assert.ok(writtenLinePattern('G91 G38.2 Z-15 F100').test('G91 G38.2 Z-15 F100'));
+});
+
+// Plays a run: each of the run's lines is written and answered, with the
+// given contacts for the probes; extra lets another device write in between.
+function play(tracker, lines, contacts, { extra = {} } = {}) {
+    let probe = 0;
+    lines.filter(isSentLine).forEach((line, i) => {
+        const written = line.replace(/\[[^\]]*\]/g, '-1.5');
+        tracker.write(written);
+        if (extra[i]) {
+            tracker.write(extra[i].line);
+        }
+        if (/G38\.2/.test(line)) {
+            const c = contacts[probe++];
+            tracker.read(`[PRB:${c.x.toFixed(3)},${c.y.toFixed(3)},${c.z.toFixed(3)}:1]`);
+        }
+        tracker.read('ok');
+        if (extra[i]) {
+            tracker.read(extra[i].reply);
+        }
+    });
+}
+
+test('a run is done when all its lines are answered, and progress follows the oks', () => {
+    const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
+    const tracker = createRunTracker(lines);
+    assert.equal(tracker.state().done, false);
+    tracker.write('G21');
+    tracker.read('ok');
+    assert.equal(tracker.state().acknowledgedLines, lines.indexOf('G21') + 1);
+    play(tracker, lines.slice(lines.indexOf('G21') + 1), [{ x: 0, y: 0, z: -60.1 }, { x: 0, y: 0, z: -60 }]);
+    const state = tracker.state();
+    assert.equal(state.done, true);
+    assert.equal(state.failed, '');
+    assert.equal(state.contacts.length, 2);
+    assert.equal(state.acknowledgedLines, lines.length);
+});
+
+test('an error for another device\'s line does not stop the run, one for its own line does', () => {
+    const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
+    const contacts = [{ x: 0, y: 0, z: -60.1 }, { x: 0, y: 0, z: -60 }];
+    const other = createRunTracker(lines);
+    play(other, lines, contacts, { extra: { 1: { line: 'G1 X10', reply: 'error:22' } } });
+    assert.equal(other.state().failed, '');
+    assert.equal(other.state().done, true);
+
+    const own = createRunTracker(lines);
+    own.write('G21');
+    own.read('error:20');
+    assert.match(own.state().failed, /refused "G21" \(error:20\)/);
+    assert.equal(own.state().done, true);
+});
+
+test('replies to lines written before the run are not taken for the run\'s', () => {
+    const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
+    const tracker = createRunTracker(lines, { pendingBefore: 1 });
+    tracker.write('G21');
+    tracker.read('error:9');   // answers the earlier line
+    tracker.read('ok');        // answers G21
+    assert.equal(tracker.state().failed, '');
+    assert.equal(tracker.state().acknowledgedLines, lines.indexOf('G21') + 1);
+});
+
+test('an alarm or a failed probe stops the run, whoever caused it', () => {
+    const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
+    const alarm = createRunTracker(lines);
+    alarm.read('ALARM:4');
+    assert.equal(alarm.state().failed, 'ALARM:4');
+    const miss = createRunTracker(lines);
+    miss.read('[PRB:0.000,0.000,0.000:0]');
+    assert.match(miss.state().failed, /no contact/);
+});

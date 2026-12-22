@@ -11,8 +11,8 @@
 
 import { $, el } from '../dom.js';
 import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../probe/operations.js';
-import { toGcode } from '../probe/grbl-dialect.js';
-import { checkReadiness, contactInMm, countProbes, isProbeInputActive, parseProbeReport } from '../probe/run.js';
+import { toGcodeWithSteps } from '../probe/grbl-dialect.js';
+import { checkReadiness, contactInMm, countProbes, createRunTracker, isProbeInputActive, isSentLine } from '../probe/run.js';
 import { canDo } from '../probe/profiles.js';
 import { DIAGRAM_SIZE, probeDiagram } from '../probe/diagram.js';
 import { WORK_OFFSETS } from '../jog.js';
@@ -96,6 +96,7 @@ function drawDiagram(diagram, { done, active }, description) {
  */
 export function mountProbePanel({ model, connection, store, profilesUi, confirm, router, root = document }) {
     const light = $('#probe-light', root);
+    const editButton = $('#probe-edit', root);
     const lightText = $('#probe-light-text', root);
     const empty = $('#probe-empty', root);
     const main = $('#probe-main', root);
@@ -178,12 +179,12 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         const profile = currentProfile();
         const plan = buildPlan(job.operation, profile, currentParams());
         const settings = model.get().settings?.settings || {};
-        const lines = toGcode(plan, {
+        const { lines, stepOf } = toGcodeWithSteps(plan, {
             modal: model.get().machine.modal,
             reportInches: settings.$13 === '1',
             title: `Probe ${OPERATION_LABELS[job.operation]} with ${profile?.name || ''} (cncjs-shopfloor-tablet)`,
         });
-        return { profile, plan, lines };
+        return { profile, plan, lines, stepOf };
     }
 
     /**
@@ -312,13 +313,45 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     /**
+     * @brief Lists the steps; during and after a run, the ones the controller
+     *        has finished are checked, and the one going on is marked.
+     * @param plan - the plan shown
+     * @param lines - its G-code
+     * @param stepOf - for each line, the index of its step
+     */
+    function renderSteps(plan, lines, stepOf) {
+        const source = run ? run : { plan, lines, stepOf };
+        // A step is finished once its last line sent to the controller was answered with ok.
+        const lastSent = new Map();
+        source.lines.forEach((line, i) => {
+            if (isSentLine(line) && source.stepOf[i] >= 0) {
+                lastSent.set(source.stepOf[i], i);
+            }
+        });
+        const acknowledged = run ? run.acknowledgedLines : 0;
+        let activeMarked = false;
+        stepsList.replaceChildren(...source.plan.steps.flatMap((step, index) => {
+            if (!lastSent.has(index)) {
+                return [];   // nothing sent for it (keeping a contact)
+            }
+            const done = Boolean(run) && lastSent.get(index) < acknowledged;
+            let cls = done ? 'done' : '';
+            if (!done && run && !run.done && !activeMarked) {
+                cls = 'active';
+                activeMarked = true;
+            }
+            return [el('li', { class: cls || null }, step.say)];
+        }));
+    }
+
+    /**
      * @brief Shows the steps, the G-code and what stands in the way of starting.
      */
     function renderPlan() {
-        const { profile, plan, lines } = currentPlan();
+        const { profile, plan, lines, stepOf } = currentPlan();
         startHintLine.textContent = startHint();
         renderDiagram(profile);
-        stepsList.replaceChildren(...plan.steps.filter((step) => step.kind !== 'store').map((step) => el('li', {}, step.say)));
+        renderSteps(plan, lines, stepOf);
         gcodeBox.textContent = lines.join('\n');
         const { connection: conn, workflow, machine } = model.get();
         const { blocking, notes } = checkReadiness({
@@ -355,6 +388,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     function render() {
         const { profiles, loaded } = store.get();
         empty.hidden = !loaded || profiles.length > 0;
+        editButton.hidden = profiles.length === 0;
         main.hidden = profiles.length === 0;
         const profile = currentProfile();
         if (!profile) {
@@ -425,28 +459,26 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         if (!run || run.done) {
             return;
         }
+        // Lines written by any device and the controller's replies, in order:
+        // the tracker pairs them, so another device's error doesn't stop this run.
         for (const message of messages) {
-            if (message.id <= run.lastMessageId || message.dir !== 'in') {
+            if (message.id <= run.lastMessageId) {
                 continue;
             }
             run.lastMessageId = message.id;
-            const report = parseProbeReport(message.text);
-            if (report) {
-                if (!report.ok) {
-                    run.failed = 'the probe found no contact';
-                } else {
-                    run.contacts.push(contactInMm(report, run.reportInches));
-                }
-            } else if (/^ALARM:/.test(message.text)) {
-                run.failed = message.text;
-            } else if (/^error:/.test(message.text)) {
-                run.failed = `the controller refused a line (${message.text})`;
+            if (message.dir === 'out') {
+                run.tracker.write(message.text);
+            } else if (message.dir === 'in') {
+                run.tracker.read(message.text);
             }
-            if (run.failed || run.contacts.length >= run.expected) {
-                run.done = true;
-                tapSeen = false;
-                break;
-            }
+        }
+        const state = run.tracker.state();
+        run.contacts = state.contacts.map((report) => contactInMm(report, run.reportInches));
+        run.acknowledgedLines = state.acknowledgedLines;
+        run.failed = state.failed;
+        if (state.done) {
+            run.done = true;
+            tapSeen = false;
         }
         renderResult();
         // When the run ends, everything that was locked during it comes back.
@@ -458,7 +490,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     runButton.addEventListener('click', async () => {
-        const { profile, plan, lines } = currentPlan();
+        const { profile, plan, lines, stepOf } = currentPlan();
         if (runButton.disabled || !lines.length) {
             return;
         }
@@ -476,8 +508,12 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         const messages = model.get().messages;
         run = {
             plan,
+            lines,
+            stepOf,
+            tracker: createRunTracker(lines),
             expected: countProbes(plan),
             contacts: [],
+            acknowledgedLines: 0,
             lastMessageId: messages.length ? messages[messages.length - 1].id : 0,
             reportInches: model.get().settings?.settings?.$13 === '1',
             failed: '',
@@ -507,7 +543,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         renderPlan();
     });
     $('#probe-add', root).addEventListener('click', () => profilesUi.add());
-    $('#probe-edit', root).addEventListener('click', () => {
+    editButton.addEventListener('click', () => {
         const profile = currentProfile();
         if (profile) {
             profilesUi.edit(profile.id);

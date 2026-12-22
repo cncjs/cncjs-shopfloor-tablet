@@ -1832,11 +1832,36 @@ dialog.sheet::backdrop {
 
 .profile-fields .setting-row {
     min-height: 48px;
+    padding: 8px 0;
+}
+
+/* The first row after a group heading needs no line of its own. */
+.profile-group + .setting-row {
     border-top: 0;
 }
 
+.profile-legend {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 12px;
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.profile-legend dt {
+    font-weight: 600;
+}
+
+.profile-legend dd {
+    margin: 0;
+    color: var(--muted);
+}
+
 .profile-group {
-    margin: 8px 0 0;
+    margin: 10px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: .06em;
@@ -2020,4 +2045,23 @@ dialog.sheet::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
     .probe-svg .pd-touch.active { animation: none; }
+}
+
+/* Steps the controller has finished get a check; the one going on is marked. */
+.probe-steps li.done {
+    color: var(--ok);
+}
+
+.probe-steps li.done::marker {
+    content: '✓  ';
+    font-weight: 700;
+}
+
+.probe-steps li.active {
+    font-weight: 600;
+}
+
+.probe-steps li.active::marker {
+    content: '▸  ';
+    color: var(--accent);
 }

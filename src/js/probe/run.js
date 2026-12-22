@@ -92,3 +92,128 @@ export function checkReadiness(state) {
     blocking.push(...(state.planProblems || []));
     return { blocking, notes };
 }
+
+/**
+ * @brief Tells whether a line of a sequence goes to the controller.
+ *
+ * Comments and the cncjs % lines are handled by the cncjs feeder and never
+ * written, so they get no reply.
+ *
+ * @param line - a line of the sequence
+ * @return true when the controller sees it and answers ok or error
+ */
+export function isSentLine(line) {
+    return Boolean(line) && !line.startsWith(';') && !line.startsWith('%');
+}
+
+/**
+ * @brief Makes a pattern that matches a sequence line as cncjs writes it.
+ *
+ * cncjs replaces each [expr] with its value before writing, so there a
+ * number (or NaN) stands in the written line.
+ *
+ * @param line - a line of the sequence
+ * @return a RegExp for the whole written line
+ */
+export function writtenLinePattern(line) {
+    const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = line.split(/\[[^\]]*\]/);
+    return new RegExp(`^${parts.map(escape).join('(?:-?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?|NaN)')}$`);
+}
+
+/**
+ * @brief Follows a probing run in the controller's messages.
+ *
+ * Grbl answers each line it receives with ok or error:N, in order. Other
+ * devices on the same port (the full cncjs interface, a pendant) send
+ * lines too, and every client sees all of them. So the tracker pairs each
+ * reply with the oldest written line still waiting for one, and only an
+ * error for one of the run's own lines stops the run. ALARM stops the
+ * machine, so it stops the run whoever caused it. Lines written before the
+ * run started have their replies counted out first.
+ *
+ * @param lines - the run's lines, from toGcode()
+ * @param options.pendingBefore - how many lines written before the run still wait for a reply
+ * @return { write(text), read(text), state() }; write and read take the
+ *         messages written to and read from the controller, in order
+ */
+export function createRunTracker(lines, { pendingBefore = 0 } = {}) {
+    const sent = lines.map((line, index) => ({ line, index })).filter(({ line }) => isSentLine(line));
+    const patterns = sent.map(({ line }) => writtenLinePattern(line));
+    const waiting = Array.from({ length: Math.max(0, pendingBefore) }, () => ({ ours: false }));
+    let nextOwn = 0;       // the next of the run's lines expected to be written
+    let acknowledged = 0;  // the run's lines answered with ok
+    let failed = '';
+    const contacts = [];
+
+    return {
+        /**
+         * @brief Notes a line written to the controller.
+         * @param text - the line, as echoed by cncjs
+         */
+        write(text) {
+            const line = String(text).trim();
+            if (!line) {
+                return;
+            }
+            if (nextOwn < sent.length && patterns[nextOwn].test(line)) {
+                waiting.push({ ours: true, own: nextOwn });
+                nextOwn += 1;
+            } else {
+                waiting.push({ ours: false });
+            }
+        },
+
+        /**
+         * @brief Notes a line read from the controller.
+         * @param text - the line
+         */
+        read(text) {
+            const line = String(text).trim();
+            const report = parseProbeReport(line);
+            if (report) {
+                if (report.ok) {
+                    contacts.push(report);
+                } else if (!failed) {
+                    failed = 'the probe found no contact';
+                }
+                return;
+            }
+            if (/^ALARM:/.test(line)) {
+                failed = failed || line;
+                return;
+            }
+            const isOk = line === 'ok';
+            const isError = /^error:/.test(line);
+            if (!isOk && !isError) {
+                return;
+            }
+            const answered = waiting.shift();
+            if (!answered?.ours) {
+                return;
+            }
+            if (isOk) {
+                acknowledged = answered.own + 1;
+            } else if (!failed) {
+                failed = `the controller refused "${sent[answered.own].line}" (${line})`;
+            }
+        },
+
+        /**
+         * @brief Returns how far the run is.
+         * @return { contacts, failed, done, acknowledgedLines }: contacts as
+         *         reported (in the controller's units); done when every line
+         *         was answered or the run failed; acknowledgedLines is the
+         *         number of the run's lines (from the start of lines) that
+         *         were answered with ok
+         */
+        state() {
+            return {
+                contacts: [...contacts],
+                failed,
+                done: Boolean(failed) || acknowledged === sent.length,
+                acknowledgedLines: acknowledged === 0 ? 0 : sent[acknowledged - 1].index + 1,
+            };
+        },
+    };
+}
