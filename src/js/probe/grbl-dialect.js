@@ -78,6 +78,20 @@ export function toGcode(plan, options = {}) {
  * @return { lines, stepOf }: stepOf[i] is the index in plan.steps of the step
  *         that wrote lines[i], or -1 for the lines before and after the steps
  */
+/**
+ * @brief Builds the line that puts back the operator's modal state after
+ *        Stop reset Grbl (a reset returns to G90, G21 and G54).
+ * @param modal - the machine slice's modal state from before the run
+ * @return e.g. 'G90 G21 G55'
+ */
+export function restoreModalLine(modal = {}) {
+    const words = [modal.distance === 'G91' ? 'G91' : 'G90', modal.units === 'G20' ? 'G20' : 'G21'];
+    if (/^G5[4-9]$/.test(modal.wcs || '')) {
+        words.push(modal.wcs);
+    }
+    return words.join(' ');
+}
+
 export function toGcodeWithSteps(plan, { modal = {}, reportInches = false, title = '' } = {}) {
     if (!plan?.steps?.length) {
         return { lines: [], stepOf: [] };

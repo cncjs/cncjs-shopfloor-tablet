@@ -48,6 +48,33 @@ export function isProbeInputActive(machine) {
 }
 
 /**
+ * @brief Tells what Stop should do next, from Grbl's state after the feed hold.
+ *
+ * Stop holds the motion, then resets Grbl once the machine stands still.
+ * The reset drops whatever Grbl still has queued (a line the feeder sent
+ * before it was stopped), so Resume can't carry on with the probing, and
+ * the G91 the sequence uses is gone. Reset while the axes move would cost
+ * the position (ALARM:3); after a completed hold Grbl keeps it.
+ *
+ * @param machine - the machine slice of the model
+ * @return 'reset' when it is safe to reset now, 'wait' while the axes still
+ *         move, or 'none' when there is nothing to reset (Alarm, Door, ...)
+ */
+export function stopStep(machine) {
+    const state = machine?.activeState;
+    if (state === 'Idle' || (state === 'Hold' && machine.subState === 0)) {
+        return 'reset';
+    }
+    if (state === 'Run' || state === 'Hold' || state === 'Jog') {
+        return 'wait';
+    }
+    return 'none';
+}
+
+/** How long Stop waits for the hold to complete before it gives up, in ms. */
+export const STOP_HOLD_TIMEOUT = 3000;
+
+/**
  * @brief Checks what stands in the way of probing now.
  * @param state.controllerType - 'Grbl', 'Marlin', ...
  * @param state.connected - true when a port is open

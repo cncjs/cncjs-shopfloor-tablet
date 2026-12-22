@@ -138,3 +138,25 @@ test('an alarm or a failed probe stops the run, whoever caused it', () => {
     miss.read('[PRB:0.000,0.000,0.000:0]');
     assert.match(miss.state().failed, /no contact/);
 });
+
+import { STOP_HOLD_TIMEOUT, stopStep } from '../src/js/probe/run.js';
+import { restoreModalLine } from '../src/js/probe/grbl-dialect.js';
+
+test('Stop resets only once the axes stand still', () => {
+    const grbl = (activeState, subState) => normalizeControllerState('Grbl', { status: { activeState, subState } });
+    assert.equal(stopStep(grbl('Hold', 0)), 'reset');
+    assert.equal(stopStep(grbl('Idle', 0)), 'reset');
+    assert.equal(stopStep(grbl('Hold', 1)), 'wait');
+    assert.equal(stopStep(grbl('Run', 0)), 'wait');
+    assert.equal(stopStep(grbl('Jog', 0)), 'wait');
+    assert.equal(stopStep(grbl('Alarm', 0)), 'none');
+    assert.equal(stopStep(grbl('Door', 0)), 'none');
+    assert.equal(stopStep({ activeState: 'Hold', subState: null }), 'wait');
+    assert.ok(STOP_HOLD_TIMEOUT >= 1000);
+});
+
+test('the modal state is put back after the reset', () => {
+    assert.equal(restoreModalLine({ distance: 'G90', units: 'G21', wcs: 'G55' }), 'G90 G21 G55');
+    assert.equal(restoreModalLine({ distance: 'G91', units: 'G20', wcs: 'G54' }), 'G91 G20 G54');
+    assert.equal(restoreModalLine({}), 'G90 G21');
+});
