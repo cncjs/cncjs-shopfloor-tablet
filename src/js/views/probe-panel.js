@@ -187,6 +187,17 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     /**
+     * @brief Forgets the result of the last run, once any choice changes:
+     *        it belonged to the probe and operation it was made with.
+     */
+    function clearResult() {
+        if (run && run.done) {
+            run = null;
+            renderResult();
+        }
+    }
+
+    /**
      * @brief Makes a segmented control.
      * @param items - [[value, label], ...]
      * @param selected - the selected value
@@ -198,7 +209,10 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             type: 'button',
             'aria-pressed': value === selected ? 'true' : 'false',
             disabled: Boolean(run && !run.done),
-            onclick: () => onSelect(value),
+            onclick: () => {
+                clearResult();
+                onSelect(value);
+            },
         }, label));
     }
 
@@ -212,6 +226,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         const input = el('input', { class: 'field mono', inputmode: 'decimal', style: 'width: 110px; text-align: right' });
         input.value = job[key];
         input.addEventListener('input', () => {
+            clearResult();
             job[key] = input.value;
             renderPlan();
         });
@@ -487,6 +502,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     });
 
     originToggle.addEventListener('click', () => {
+        clearResult();
         job.setOrigin[job.operation] = !job.setOrigin[job.operation];
         renderPlan();
     });
