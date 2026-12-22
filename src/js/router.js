@@ -2,20 +2,19 @@
  * Tabs and layout.
  *
  * The URL hash names the tab, e.g. #/jog. The layout depends on the screen:
- *   phone   tabs jog, run, mdi, files (bottom bar) and settings (header)
- *   tablet  wide landscape screens; tabs machine, mdi, files, settings in
+ *   phone   tabs jog, run, mdi, files, probe (bottom bar) and settings (header)
+ *   tablet  wide landscape screens; tabs machine, mdi, files, probe, settings in
  *           the header, where machine shows the jog and run panels side by side
  * A tab of the other layout is mapped, so a link works on both. An unknown
- * tab (e.g. #/probe, which comes back with the probe wizard after the first
- * alpha) shows the first tab.
+ * tab shows the first tab.
  *
  * While no machine is connected, every tab except settings shows the
  * connection page instead. #/connect has no tab of its own: it is where
  * Disconnect leads, and once connected it shows the first tab.
  */
 
-export const PHONE_TABS = ['jog', 'run', 'mdi', 'files', 'settings', 'connect'];
-export const TABLET_TABS = ['machine', 'mdi', 'files', 'settings', 'connect'];
+export const PHONE_TABS = ['jog', 'run', 'mdi', 'files', 'probe', 'settings', 'connect'];
+export const TABLET_TABS = ['machine', 'mdi', 'files', 'probe', 'settings', 'connect'];
 // The height limit keeps large phones on their side (e.g. 932 x 430) in the phone layout.
 export const TABLET_QUERY = '(min-width: 900px) and (min-height: 520px) and (orientation: landscape)';
 

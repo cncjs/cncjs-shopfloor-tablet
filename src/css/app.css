@@ -1853,3 +1853,132 @@ dialog.sheet::backdrop {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ---------- Probe tab ---------- */
+
+.probe-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+[data-layout="tablet"] .probe-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+}
+
+.probe-grid[hidden] {
+    display: none;
+}
+
+.probe-col {
+    min-width: 0;
+}
+
+/* The choices take a whole row under their label, so they don't squeeze. */
+.probe-wide-seg {
+    flex: 1 1 100%;
+}
+
+.probe-wide-seg > button {
+    min-width: 0;
+    padding: 0 6px;
+}
+
+.probe-corners {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    flex: 1 1 100%;
+}
+
+.probe-corners > button {
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.probe-corners > button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.probe-light {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.probe-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+}
+
+.probe-light.active {
+    border-color: var(--ok);
+    color: var(--ok);
+}
+
+.probe-light.active .probe-dot {
+    background: var(--ok);
+    border-color: var(--ok);
+}
+
+.probe-steps {
+    margin: 0;
+    padding-left: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.probe-gcode pre {
+    max-height: 220px;
+    overflow: auto;
+    margin: 8px 0 0;
+    font-size: 13px;
+}
+
+.probe-check {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+
+.probe-check.blocking {
+    background: var(--warn-soft);
+    color: var(--text);
+}
+
+.probe-check.note {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+.probe-measures {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.probe-measures dd {
+    margin: 0;
+    text-align: right;
+}

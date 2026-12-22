@@ -43,6 +43,10 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
                 Files
             </a>
+            <a class="header-tab" href="#/probe" data-tab="probe">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 20h16M7 17h10"/></svg>
+                Probe
+            </a>
             <a class="header-tab" href="#/settings" data-tab="settings">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
                 Settings
@@ -327,6 +331,59 @@
             <p id="files-note" class="label" style="margin: 0"></p>
         </section>
 
+        <section class="panel" data-panel="probe" aria-labelledby="probe-title" hidden>
+            <div class="row">
+                <h1 id="probe-title" class="panel-heading grow">Probe</h1>
+                <span id="probe-light" class="probe-light" role="status"><span class="probe-dot" aria-hidden="true"></span><span id="probe-light-text">Probe input off</span></span>
+            </div>
+            <div id="probe-empty" class="card card-padded stack" hidden>
+                <p style="margin: 0">No probes are set up yet. Describe your touch plate, 3D probe or needle once, then probe with it here.</p>
+                <div class="row"><button id="probe-add" type="button" class="btn primary">Add probe</button></div>
+            </div>
+            <div id="probe-main" class="probe-grid">
+                <div class="stack probe-col">
+                    <div class="card card-padded">
+                        <div class="setting-row">
+                            <span class="setting-label">Probe</span>
+                            <button id="probe-edit" type="button" class="btn small">Edit probe</button>
+                            <div id="probe-profile-seg" class="seg probe-wide-seg" role="group" aria-label="Probe"></div>
+                        </div>
+                        <div class="setting-row">
+                            <span class="setting-label">Operation</span>
+                            <div id="probe-op-seg" class="seg probe-wide-seg" role="group" aria-label="Operation"></div>
+                        </div>
+                        <div id="probe-params"></div>
+                        <div class="setting-row">
+                            <span class="setting-label">Work offset</span>
+                            <div id="probe-wcs-seg" class="seg mono probe-wide-seg" role="group" aria-label="Work offset"></div>
+                        </div>
+                        <div class="setting-row">
+                            <span class="grow"><span style="display: block">Set the origin</span><span id="probe-origin-hint" class="label"></span></span>
+                            <button id="probe-set-origin" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Set the origin"></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="stack probe-col">
+                    <div class="card card-padded stack">
+                        <h2 class="section-title">What happens</h2>
+                        <p id="probe-start-hint" class="label" style="margin: 0"></p>
+                        <ol id="probe-steps" class="probe-steps"></ol>
+                        <details class="probe-gcode"><summary class="label">G-code</summary><pre id="probe-gcode" class="mono"></pre></details>
+                    </div>
+                    <div id="probe-checks" class="stack" aria-live="polite"></div>
+                    <div class="row">
+                        <button id="probe-run" type="button" class="btn primary large grow">Probe</button>
+                        <button id="probe-stop" type="button" class="btn danger large grow" hidden>Stop</button>
+                    </div>
+                    <div id="probe-result" class="card card-padded stack" aria-live="polite" hidden>
+                        <h2 class="section-title">Result</h2>
+                        <p id="probe-status" style="margin: 0"></p>
+                        <dl id="probe-measures" class="probe-measures"></dl>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <section class="panel" data-panel="settings" aria-labelledby="settings-title" hidden>
             <h1 id="settings-title" class="panel-heading">Settings</h1>
             <h2 class="section-title">Appearance</h2>
@@ -463,6 +520,10 @@
         <a href="#/files" data-tab="files">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             Files
+        </a>
+        <a href="#/probe" data-tab="probe">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 20h16M7 17h10"/></svg>
+            Probe
         </a>
     </nav>
     <dialog id="macros-dialog" class="sheet" aria-labelledby="macros-title">
