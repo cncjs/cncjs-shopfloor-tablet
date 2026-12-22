@@ -399,6 +399,15 @@
                     <button id="mdi-clear-history" type="button" class="btn small">Clear history</button>
                 </div>
             </div>
+            <h2 class="section-title">Probes</h2>
+            <div class="card card-padded">
+                <p id="probe-profiles-note" class="label" style="margin: 0 0 4px">Each probe is set up once and used by the Probe tab. Probes are kept on the cncjs server, so every device sees the same ones.</p>
+                <div id="probe-profiles-list" class="probe-profiles" aria-live="polite"></div>
+                <p id="probe-profiles-message" class="label" role="status" style="margin: 0" hidden></p>
+                <div class="row" style="padding-top: 8px">
+                    <button id="probe-profile-add" type="button" class="btn">Add probe</button>
+                </div>
+            </div>
             <h2 class="section-title">Machine</h2>
             <div class="card card-padded">
                 <div class="setting-row">
@@ -473,6 +482,66 @@
             <div class="row">
                 <button id="confirm-cancel" type="submit" value="cancel" class="btn large grow">Cancel</button>
                 <button id="confirm-ok" type="submit" value="ok" class="btn primary large grow"></button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="profile-dialog" class="sheet profile-sheet" aria-labelledby="profile-title">
+        <form id="profile-form" method="dialog" class="stack" novalidate>
+            <div class="row">
+                <h2 id="profile-title" class="panel-heading grow" style="font-size: 20px">Probe</h2>
+                <button type="submit" value="cancel" class="icon-btn" aria-label="Close" title="Close">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <div class="profile-fields">
+                <label class="profile-field wide"><span class="label">Name</span><input id="profile-name" class="field" autocomplete="off" maxlength="40"></label>
+                <div class="profile-field wide"><span class="label">Kind</span><div id="profile-kind-seg" class="seg" role="group" aria-label="Kind of probe"></div></div>
+                <p id="profile-kind-hint" class="label wide" style="margin: 0"></p>
+
+                <h3 class="profile-group wide">Size</h3>
+                <label class="profile-field" data-kinds="plate"><span class="label">Plate thickness (mm)</span><input id="profile-thickness" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="plate"><span class="label">Side wall (mm)</span><input id="profile-wall" class="field mono" inputmode="decimal"></label>
+                <p class="label wide" data-kinds="plate" style="margin: 0">Thickness: from the stock surface to where the tool touches. Side wall: from the touched face to the stock, when the plate stands against an edge; 0 if the tool touches the stock side itself. The tool diameter is asked when probing.</p>
+                <label class="profile-field" data-kinds="probe3d needle"><span class="label">Tip diameter (mm)</span><input id="profile-tip" class="field mono" inputmode="decimal"></label>
+                <p class="label wide" data-kinds="probe3d needle" style="margin: 0">The effective diameter: what it measures, which can be a little less than the ball because of the time the probe takes to trigger.</p>
+
+                <h3 class="profile-group wide">Used for</h3>
+                <div id="profile-ops" class="row wide" role="group" aria-label="Operations" style="flex-wrap: wrap"></div>
+
+                <h3 class="profile-group wide">Probing</h3>
+                <label class="profile-field"><span class="label">Feed (mm/min)</span><input id="profile-fast-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Search distance (mm)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Back-off (mm)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-ops="corner"><span class="label">Move feed near the stock (mm/min)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
+                <div class="setting-row wide">
+                    <span class="grow"><span style="display: block">Probe again slowly</span><span class="label">After the first touch, back off and touch again slowly, for a more exact result.</span></span>
+                    <button id="profile-slow" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Probe again slowly"></button>
+                </div>
+                <label class="profile-field" data-slow><span class="label">Slow feed (mm/min)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
+
+                <h3 class="profile-group wide">Safety</h3>
+                <div class="setting-row wide">
+                    <span class="grow"><span style="display: block">Test the connection first</span><span class="label">Before each run, touch the probe (or the plate to the tool) and see the probe light come on.</span></span>
+                    <button id="profile-continuity" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Test the connection first"></button>
+                </div>
+                <div class="setting-row wide">
+                    <span class="grow"><span style="display: block">Metal workpieces only</span><span class="label">The probe needs a conductive workpiece; remind before each run.</span></span>
+                    <button id="profile-conductive" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Metal workpieces only"></button>
+                </div>
+                <div class="setting-row wide">
+                    <span class="grow"><span style="display: block">Spindle must be off</span><span class="label">Refuse to probe while the spindle runs.</span></span>
+                    <button id="profile-spindle-off" type="button" class="toggle" role="switch" aria-checked="true" aria-label="Spindle must be off"></button>
+                </div>
+                <div class="profile-field wide"><span class="label">Probe input (Grbl $6)</span><div id="profile-input-seg" class="seg" role="group" aria-label="Probe input"></div></div>
+                <p class="label wide" style="margin: 0">Normally open and normally closed probes need $6 set differently. If you choose one, the Probe tab warns when the controller is set the other way.</p>
+            </div>
+            <p id="profile-error" class="label error-text" role="alert" style="margin: 0" hidden></p>
+            <div class="row">
+                <button id="profile-delete" type="button" class="btn danger">Delete</button>
+                <span class="grow"></span>
+                <button type="submit" value="cancel" class="btn large">Cancel</button>
+                <button id="profile-save" type="button" class="btn primary large">Save</button>
             </div>
         </form>
     </dialog>

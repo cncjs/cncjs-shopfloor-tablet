@@ -1776,3 +1776,80 @@ dialog.sheet::backdrop {
 .toolpath-stats:empty {
     display: none;
 }
+
+/* ---------- Probe profiles (Settings > Probes) ---------- */
+
+.probe-profiles {
+    display: flex;
+    flex-direction: column;
+}
+
+.probe-profile-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+}
+
+.probe-profile-row:first-child {
+    border-top: 0;
+}
+
+.probe-profile-row .name {
+    display: block;
+    font-weight: 600;
+}
+
+.profile-sheet {
+    width: min(600px, 100vw);
+}
+
+.profile-sheet form {
+    max-height: calc(100dvh - 32px);
+}
+
+/* The fields scroll; the title and the buttons stay. */
+.profile-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.profile-fields > .wide {
+    grid-column: 1 / -1;
+}
+
+.profile-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.profile-fields .setting-row {
+    min-height: 48px;
+    border-top: 0;
+}
+
+.profile-group {
+    margin: 8px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.error-text {
+    color: var(--danger);
+}
+
+@media (max-width: 420px) {
+    .profile-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
