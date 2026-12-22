@@ -1,0 +1,423 @@
+/*
+ * The Probe tab: choose a probe and an operation, see what will happen,
+ * check that it is safe to start, run the sequence and show the result.
+ *
+ * The sequence is generated from the profile (probe/operations.js) and
+ * written as G-code for Grbl (probe/grbl-dialect.js). It goes through the
+ * cncjs feeder like a macro. While it runs, the panel reads Grbl's
+ * [PRB:...] reports from the controller messages to follow the progress and
+ * to work out the result; the offsets themselves are set by the sequence.
+ */
+
+import { $, el } from '../dom.js';
+import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../probe/operations.js';
+import { toGcode } from '../probe/grbl-dialect.js';
+import { checkReadiness, contactInMm, countProbes, isProbeInputActive, parseProbeReport } from '../probe/run.js';
+import { canDo } from '../probe/profiles.js';
+import { WORK_OFFSETS } from '../jog.js';
+
+const fmt = (n) => (Number.isFinite(n) ? (Math.round(n * 1000) / 1000).toFixed(3) : '—');
+
+const BORE_AXES = [['X', 'X'], ['Y', 'Y'], ['XY', 'X and Y']];
+
+/**
+ * @brief Connects the Probe tab.
+ * @param options.model - the machine model
+ * @param options.connection - the cncjs connection
+ * @param options.store - the probe store from createProbeStore()
+ * @param options.profilesUi - Settings > Probes, from mountProbeProfiles(), to add or change a probe
+ * @param options.confirm - the confirmation sheet from createConfirm()
+ * @param options.router - the router, to read the probes again when the tab opens
+ * @param options.root - the document
+ */
+export function mountProbePanel({ model, connection, store, profilesUi, confirm, router, root = document }) {
+    const light = $('#probe-light', root);
+    const lightText = $('#probe-light-text', root);
+    const empty = $('#probe-empty', root);
+    const main = $('#probe-main', root);
+    const profileSeg = $('#probe-profile-seg', root);
+    const opSeg = $('#probe-op-seg', root);
+    const paramsBox = $('#probe-params', root);
+    const wcsSeg = $('#probe-wcs-seg', root);
+    const originToggle = $('#probe-set-origin', root);
+    const originHint = $('#probe-origin-hint', root);
+    const stepsList = $('#probe-steps', root);
+    const startHintLine = $('#probe-start-hint', root);
+    const gcodeBox = $('#probe-gcode', root);
+    const checksBox = $('#probe-checks', root);
+    const runButton = $('#probe-run', root);
+    const stopButton = $('#probe-stop', root);
+    const resultBox = $('#probe-result', root);
+    const statusLine = $('#probe-status', root);
+    const measuresList = $('#probe-measures', root);
+
+    // The choices on this device; the probes themselves are on the server.
+    const job = {
+        profileId: '',
+        operation: 'z',
+        edge: 'left',
+        corner: 'front-left',
+        inside: false,
+        offset: '10',
+        axes: 'XY',
+        toolDiameter: '6',
+        wcs: '',
+        setOrigin: { z: true, edge: true, corner: true, bore: false },
+    };
+    let tapSeen = false;   // probe input seen active since the last run (the connection test)
+    let run = null;        // { plan, expected, contacts, lastMessageId, reportInches, failed, done }
+
+    /**
+     * @brief Returns the chosen profile, falling back to the first one.
+     * @return the profile, or null when there are none
+     */
+    function currentProfile() {
+        const { profiles } = store.get();
+        return profiles.find((p) => p.id === job.profileId) || profiles[0] || null;
+    }
+
+    /**
+     * @brief Returns the work offset to use: the chosen one, else the active one.
+     * @return 'G54' to 'G59'
+     */
+    function currentWcs() {
+        return job.wcs || model.get().machine.modal.wcs || 'G54';
+    }
+
+    /**
+     * @brief Builds the parameters for the operation from the choices.
+     * @return the params for buildPlan()
+     */
+    function currentParams() {
+        return {
+            wcs: currentWcs(),
+            setOrigin: job.setOrigin[job.operation],
+            edge: job.edge,
+            corner: job.corner,
+            inside: job.inside,
+            offset: Number(String(job.offset).replace(',', '.')),
+            axes: job.axes,
+            toolDiameter: Number(String(job.toolDiameter).replace(',', '.')),
+        };
+    }
+
+    /**
+     * @brief Builds the plan for the current choices.
+     * @return { profile, plan, lines }
+     */
+    function currentPlan() {
+        const profile = currentProfile();
+        const plan = buildPlan(job.operation, profile, currentParams());
+        const settings = model.get().settings?.settings || {};
+        const lines = toGcode(plan, {
+            modal: model.get().machine.modal,
+            reportInches: settings.$13 === '1',
+            title: `Probe ${OPERATION_LABELS[job.operation]} with ${profile?.name || ''} (cncjs-shopfloor-tablet)`,
+        });
+        return { profile, plan, lines };
+    }
+
+    /**
+     * @brief Makes a segmented control.
+     * @param items - [[value, label], ...]
+     * @param selected - the selected value
+     * @param onSelect - called with the value tapped
+     * @return the buttons
+     */
+    function segButtons(items, selected, onSelect) {
+        return items.map(([value, label]) => el('button', {
+            type: 'button',
+            'aria-pressed': value === selected ? 'true' : 'false',
+            disabled: Boolean(run && !run.done),
+            onclick: () => onSelect(value),
+        }, label));
+    }
+
+    /**
+     * @brief Makes a labelled number field that updates a job value.
+     * @param key - the job key
+     * @param label - the label text
+     * @return the field
+     */
+    function numberField(key, label) {
+        const input = el('input', { class: 'field mono', inputmode: 'decimal', style: 'width: 110px; text-align: right' });
+        input.value = job[key];
+        input.addEventListener('input', () => {
+            job[key] = input.value;
+            renderPlan();
+        });
+        return el('div', { class: 'setting-row' }, el('label', { class: 'setting-label' }, label), input);
+    }
+
+    /**
+     * @brief Shows the parameters of the chosen operation.
+     * @param profile - the chosen profile
+     */
+    function renderParams(profile) {
+        const rows = [];
+        const setAndRender = (key) => (value) => {
+            job[key] = value;
+            render();
+        };
+        if (job.operation === 'edge') {
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Edge'),
+                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Edge' },
+                    ...segButtons(Object.entries(EDGES).map(([key, e]) => [key, e.label.replace(/ \(.*/, '')]), job.edge, setAndRender('edge')))));
+        }
+        if (job.operation === 'corner') {
+            const order = ['back-left', 'back-right', 'front-left', 'front-right'];
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Corner'),
+                el('div', { class: 'probe-corners', role: 'group', 'aria-label': 'Corner' },
+                    ...segButtons(order.map((key) => [key, CORNERS[key].label]), job.corner, setAndRender('corner')))));
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Probe from'),
+                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Probe from' },
+                    ...segButtons([[false, 'Outside the stock'], [true, 'Inside a pocket']], job.inside, setAndRender('inside')))));
+            if (!job.inside) {
+                rows.push(numberField('offset', 'Move along the side (mm)'));
+            }
+        }
+        if (job.operation === 'bore') {
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Axes'),
+                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Axes' },
+                    ...segButtons(BORE_AXES, job.axes, setAndRender('axes')))));
+        }
+        if (profile?.kind === 'plate' && job.operation === 'edge') {
+            rows.push(numberField('toolDiameter', 'Tool diameter (mm)'));
+        }
+        paramsBox.replaceChildren(...rows);
+    }
+
+    /**
+     * @brief Shows where to put the probe before starting, for the operation.
+     * @return the text
+     */
+    function startHint() {
+        switch (job.operation) {
+        case 'z':
+            return 'Start above the surface, within the search distance.';
+        case 'edge':
+            return `Start beside the ${EDGES[job.edge].label.replace(/ \(.*/, '').toLowerCase()}, at probing depth, within the search distance.`;
+        case 'corner':
+            return job.inside
+                ? 'Start inside the pocket near the corner, at probing depth.'
+                : 'Start outside the corner, diagonally off it, at probing depth.';
+        case 'bore':
+            return 'Start inside the hole, at probing depth; near the middle is enough.';
+        default:
+            return '';
+        }
+    }
+
+    /**
+     * @brief Shows the steps, the G-code and what stands in the way of starting.
+     */
+    function renderPlan() {
+        const { profile, plan, lines } = currentPlan();
+        startHintLine.textContent = startHint();
+        stepsList.replaceChildren(...plan.steps.filter((step) => step.kind !== 'store').map((step) => el('li', {}, step.say)));
+        gcodeBox.textContent = lines.join('\n');
+        const { connection: conn, workflow, machine } = model.get();
+        const { blocking, notes } = checkReadiness({
+            controllerType: conn.controllerType,
+            connected: conn.status === 'open',
+            workflow: workflow.state,
+            activeState: machine.activeState,
+            spindle: machine.modal.spindle,
+            probeInput: isProbeInputActive(machine),
+            profile,
+            tapSeen,
+            planProblems: plan.problems,
+        });
+        const running = Boolean(run && !run.done);
+        checksBox.replaceChildren(
+            ...(running ? [] : blocking.map((text) => el('p', { class: 'probe-check blocking' }, text))),
+            ...notes.map((text) => el('p', { class: 'probe-check note' }, text)));
+        runButton.disabled = running || blocking.length > 0 || lines.length === 0;
+        runButton.hidden = running;
+        stopButton.hidden = !running;
+        const set = job.setOrigin[job.operation];
+        originToggle.setAttribute('aria-checked', set ? 'true' : 'false');
+        originToggle.disabled = running;
+        const axes = job.operation === 'z' ? 'Z' : job.operation === 'edge' ? EDGES[job.edge].axis
+            : job.operation === 'corner' ? 'X and Y' : job.axes.split('').join(' and ');
+        originHint.textContent = set
+            ? `Sets ${currentWcs()} ${axes} zero at the result.`
+            : (job.operation === 'bore' ? 'Only measures, and moves to the center.' : 'Only measures; the work offset stays.');
+    }
+
+    /**
+     * @brief Shows the whole tab.
+     */
+    function render() {
+        const { profiles, loaded } = store.get();
+        empty.hidden = !loaded || profiles.length > 0;
+        main.hidden = profiles.length === 0;
+        const profile = currentProfile();
+        if (!profile) {
+            return;
+        }
+        job.profileId = profile.id;
+        if (!canDo(profile, job.operation)) {
+            job.operation = profile.operations[0] || 'z';
+        }
+        profileSeg.replaceChildren(...segButtons(profiles.map((p) => [p.id, p.name]), profile.id, (id) => {
+            job.profileId = id;
+            tapSeen = false;
+            render();
+        }));
+        opSeg.replaceChildren(...segButtons(profile.operations.map((op) => [op, OPERATION_LABELS[op]]), job.operation, (op) => {
+            job.operation = op;
+            render();
+        }));
+        wcsSeg.replaceChildren(...segButtons(WORK_OFFSETS.map((w) => [w, w]), currentWcs(), (w) => {
+            job.wcs = w;
+            render();
+        }));
+        renderParams(profile);
+        renderPlan();
+    }
+
+    /**
+     * @brief Shows the probe input light, and notes a touch for the connection test.
+     */
+    function renderLight() {
+        const active = isProbeInputActive(model.get().machine);
+        light.classList.toggle('active', active);
+        lightText.textContent = active ? 'Probe input on' : 'Probe input off';
+        if (active && !(run && !run.done) && !tapSeen) {
+            tapSeen = true;
+        }
+    }
+
+    /**
+     * @brief Shows the progress or the result of the run.
+     */
+    function renderResult() {
+        if (!run) {
+            resultBox.hidden = true;
+            return;
+        }
+        resultBox.hidden = false;
+        const touches = run.contacts.length;
+        if (run.failed) {
+            statusLine.textContent = `Stopped: ${run.failed}. Nothing after the failed step was done; check the offsets before you continue.`;
+        } else if (!run.done) {
+            statusLine.textContent = `Probing… touch ${Math.min(touches + 1, run.expected)} of ${run.expected}.`;
+        } else {
+            statusLine.textContent = run.plan.steps.some((s) => s.kind === 'origin')
+                ? `Done. ${run.plan.wcs} was set from the result.`
+                : 'Done.';
+        }
+        const results = computeResults(run.plan, run.contacts);
+        const rows = results.measures.flatMap(({ label, value }) => [el('dt', {}, label), el('dd', { class: 'mono' }, `${fmt(value)} mm`)]);
+        measuresList.replaceChildren(...rows);
+    }
+
+    /**
+     * @brief Follows the controller messages while a run is going on.
+     * @param messages - the model's message list
+     */
+    function followRun(messages) {
+        if (!run || run.done) {
+            return;
+        }
+        for (const message of messages) {
+            if (message.id <= run.lastMessageId || message.dir !== 'in') {
+                continue;
+            }
+            run.lastMessageId = message.id;
+            const report = parseProbeReport(message.text);
+            if (report) {
+                if (!report.ok) {
+                    run.failed = 'the probe found no contact';
+                } else {
+                    run.contacts.push(contactInMm(report, run.reportInches));
+                }
+            } else if (/^ALARM:/.test(message.text)) {
+                run.failed = message.text;
+            } else if (/^error:/.test(message.text)) {
+                run.failed = `the controller refused a line (${message.text})`;
+            }
+            if (run.failed || run.contacts.length >= run.expected) {
+                run.done = true;
+                tapSeen = false;
+                break;
+            }
+        }
+        renderResult();
+        renderPlan();
+    }
+
+    runButton.addEventListener('click', async () => {
+        const { profile, plan, lines } = currentPlan();
+        if (runButton.disabled || !lines.length) {
+            return;
+        }
+        const origin = plan.steps.find((s) => s.kind === 'origin');
+        const ok = await confirm.ask({
+            title: `Probe ${OPERATION_LABELS[plan.operation].toLowerCase()} with ${profile.name}?`,
+            message: `The machine moves on its own: ${countProbes(plan)} touches. `
+                + (origin ? `${plan.wcs} ${Object.keys(origin.values).join(' ')} zero will be set from the result. ` : 'The work offset stays as it is. ')
+                + 'Keep your hands clear; Stop or the header Reset stops it.',
+            confirmLabel: 'Probe',
+        });
+        if (!ok) {
+            return;
+        }
+        const messages = model.get().messages;
+        run = {
+            plan,
+            expected: countProbes(plan),
+            contacts: [],
+            lastMessageId: messages.length ? messages[messages.length - 1].id : 0,
+            reportInches: model.get().settings?.settings?.$13 === '1',
+            failed: '',
+            done: false,
+        };
+        connection.gcode(lines);
+        renderResult();
+        render();
+    });
+
+    stopButton.addEventListener('click', () => {
+        // Hold the motion and drop what the feeder has not sent yet. The
+        // header then offers Resume, or Reset to clear the hold.
+        connection.command('feedhold');
+        connection.command('feeder:stop');
+        if (run) {
+            run.failed = 'stopped by you';
+            run.done = true;
+        }
+        renderResult();
+        render();
+    });
+
+    originToggle.addEventListener('click', () => {
+        job.setOrigin[job.operation] = !job.setOrigin[job.operation];
+        renderPlan();
+    });
+    $('#probe-add', root).addEventListener('click', () => profilesUi.add());
+    $('#probe-edit', root).addEventListener('click', () => {
+        const profile = currentProfile();
+        if (profile) {
+            profilesUi.edit(profile.id);
+        }
+    });
+
+    store.subscribe(render);
+    model.subscribe(['machine'], () => {
+        renderLight();
+        if (!run || run.done) {
+            renderPlan();
+        }
+    });
+    model.subscribe(['connection', 'workflow', 'settings'], () => render());
+    model.subscribe(['messages'], followRun);
+    router.subscribe(({ panels }) => {
+        if (panels.includes('probe')) {
+            store.load().catch(() => {});
+        }
+    });
+    renderLight();
+    render();
+}

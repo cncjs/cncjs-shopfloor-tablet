@@ -60,7 +60,8 @@ export function emptyControllerState() {
         spindle: 0,
         actualFeedrate: null,
         actualSpindle: null,
-        overrides: { feed: 100, rapid: 100, spindle: 100 }
+        overrides: { feed: 100, rapid: 100, spindle: 100 },
+        pins: ''
     };
 }
 
@@ -113,6 +114,8 @@ function fromGrblLike(state) {
         // What the machine is doing now (Grbl's FS: field, overrides included), when reported.
         actualFeedrate: status.feedrate === undefined ? null : toNumber(status.feedrate, null),
         actualSpindle: status.spindle === undefined ? null : toNumber(status.spindle, null),
+        // Input pins Grbl reports as triggered (Pn:), e.g. 'P' for the probe; '' when none.
+        pins: typeof status.pinState === 'string' ? status.pinState : '',
         overrides: {
             feed: toNumber(ov[0], 100),
             rapid: toNumber(ov[1], 100),

@@ -22,6 +22,7 @@ import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
 import { createProbeStore } from './probe/store.js';
 import { mountProbeProfiles } from './views/probe-profiles.js';
+import { mountProbePanel } from './views/probe-panel.js';
 
 export const VERSION = '3.0.0-alpha.1'; // keep in step with package.json (test/package.test.js)
 
@@ -92,7 +93,8 @@ async function boot() {
     const runPanel = mountRunPanel({ model, connection, confirm, settings });
     mountMdiPanel({ model, connection, settings, router, confirm, api, getProgramBounds: runPanel.getProgramBounds });
     const probeStore = createProbeStore({ api });
-    mountProbeProfiles({ store: probeStore, confirm, router });
+    const profilesUi = mountProbeProfiles({ store: probeStore, confirm, router });
+    mountProbePanel({ model, connection, store: probeStore, profilesUi, confirm, router });
     // The offline page: follows .cncrc connectionRecovery.offlineFallback unless this device says otherwise.
     // cncjs's setting is read now, while the server is up; it is needed when the server is gone.
     let cncjsOfflineFallback = null;
