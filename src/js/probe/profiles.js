@@ -49,12 +49,18 @@ const DEFAULTS = Object.freeze({
     slowFeed: 25,
     slowProbe: true,      // probe again slowly after backing off
     search: 15,           // how far a probe looks for contact
-    retract: 2,           // back-off after a contact and before a slow probe
+    retract: 1,           // back-off after a contact and before a slow probe; must release the probe
     moveFeed: 500,        // feed for moves at probing depth (corner), so a touch is slow
     checkContinuity: false,
     conductiveOnly: false,
     spindleOff: true,
-    invertedInput: null,  // expected Grbl $6: true, false, or null to not check
+    switchType: 'NO',     // 'NO' normally open, 'NC' normally closed; recorded, checked against $6 later
+});
+
+/** Switch types of a probe. */
+export const SWITCH_TYPES = Object.freeze({
+    NO: 'Normally open',
+    NC: 'Normally closed',
 });
 
 /**
@@ -104,7 +110,7 @@ export function normalizeProfile(value = {}) {
         checkContinuity: flag('checkContinuity'),
         conductiveOnly: flag('conductiveOnly'),
         spindleOff: flag('spindleOff'),
-        invertedInput: typeof value.invertedInput === 'boolean' ? value.invertedInput : null,
+        switchType: Object.hasOwn(SWITCH_TYPES, value.switchType) ? value.switchType : DEFAULTS.switchType,
     };
 }
 
@@ -115,7 +121,8 @@ export function normalizeProfile(value = {}) {
  */
 export function defaultProfile(kind) {
     const typical = {
-        plate: { checkContinuity: true, thickness: 20 },
+        // A rigid plate has no give, so its first touch is slower than a 3D probe's.
+        plate: { checkContinuity: true, thickness: 20, fastFeed: 50 },
         probe3d: { tipDiameter: 2, slowFeed: 20 },
         needle: { tipDiameter: 1, conductiveOnly: true, checkContinuity: true },
     };

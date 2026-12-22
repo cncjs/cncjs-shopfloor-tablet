@@ -10,9 +10,20 @@
  * After G38.2 Grbl reports the contact as [PRB:x,y,z:1] in machine
  * coordinates (in inches when $13=1), before the ok for that line. cncjs
  * keeps it as params.PRB with the numbers as strings, hence the unary +.
- * The feeder sends the next line only after that ok, so the stored value is
- * always the contact just made. A probe that finds nothing raises ALARM:4
- * or ALARM:5, and Grbl then refuses the rest of the sequence.
+ * The feeder sends the next line only after that ok.
+ *
+ * A probe that finds nothing raises ALARM:4 or ALARM:5, and Grbl then
+ * refuses the rest of the sequence. But after an error:N the feeder still
+ * sends the next line, so a G38.2 the controller rejects would leave the
+ * previous contact in params.PRB, and the offset would be set from it.
+ * Before each probe the sequence therefore marks the stored report as used
+ * (`%params.PRB.result=0`, which changes cncjs's copy of the last report);
+ * only a new report sets result back to 1. A stored contact without a new
+ * report is NaN (written 0/0: cncjs expressions know no NaN), and Grbl
+ * rejects the G10 or G53 line that would use it ("XNaN" is not a number).
+ * The stored values are set to NaN at the start too, because cncjs keeps
+ * the old value when an assignment fails, and the globals outlive a run. The cncjs server generator planned for later
+ * should stop the sequence at the first error instead.
  *
  * The lines must therefore be sent with connection.gcode() (the feeder), not
  * written to the port directly. They work the same as a cncjs macro.
@@ -63,9 +74,15 @@ export function toGcode(plan, { modal = {}, reportInches = false, title = '' } =
     const toMm = reportInches ? '*25.4' : '';
     const lines = [`; ${asciiComment(title || `Probe: ${plan.operation}`)}`, 'G21'];
     for (const step of plan.steps) {
+        if (step.kind === 'store') {
+            lines.push(`%global.${VARIABLE_PREFIX}${step.name}=0/0`);
+        }
+    }
+    for (const step of plan.steps) {
         lines.push(`; ${asciiComment(step.say)}`);
         switch (step.kind) {
         case 'probe':
+            lines.push('%params.PRB.result=0');
             lines.push(`G91 G38.2 ${step.axis}${fmt(step.distance)} F${fmt(step.feed)}`);
             break;
         case 'move':
@@ -74,7 +91,7 @@ export function toGcode(plan, { modal = {}, reportInches = false, title = '' } =
                 : `G91 G0 ${step.axis}${fmt(step.distance)}`);
             break;
         case 'store':
-            lines.push(`%global.${VARIABLE_PREFIX}${step.name}=+params.PRB.${step.axis.toLowerCase()}${toMm}`);
+            lines.push(`%global.${VARIABLE_PREFIX}${step.name}=params.PRB.result==1?+params.PRB.${step.axis.toLowerCase()}${toMm}:0/0`);
             break;
         case 'goto':
             lines.push(`G90 G53 G0 ${step.axis}[${cncjsExpression(step.expr)}]`);
