@@ -125,6 +125,8 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         inside: false,
         offset: '10',
         axes: 'XY',
+        diameter: '20',
+        pocketSize: '40',
         toolDiameter: '6',
         wcs: '',
         setOrigin: { z: true, edge: true, corner: true, bore: false },
@@ -162,6 +164,8 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             inside: job.inside,
             offset: Number(String(job.offset).replace(',', '.')),
             axes: job.axes,
+            diameter: Number(String(job.diameter).replace(',', '.')),
+            pocketSize: Number(String(job.pocketSize).replace(',', '.')),
             toolDiameter: Number(String(job.toolDiameter).replace(',', '.')),
         };
     }
@@ -237,14 +241,15 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Probe from'),
                 el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Probe from' },
                     ...segButtons([[false, 'Outside the stock'], [true, 'Inside a pocket']], job.inside, setAndRender('inside')))));
-            if (!job.inside) {
-                rows.push(numberField('offset', 'Move along the side (mm)'));
-            }
+            rows.push(job.inside
+                ? numberField('pocketSize', 'Pocket width, about (mm)')
+                : numberField('offset', 'Move along the side (mm)'));
         }
         if (job.operation === 'bore') {
             rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Axes'),
                 el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Axes' },
                     ...segButtons(BORE_AXES, job.axes, setAndRender('axes')))));
+            rows.push(numberField('diameter', 'Hole diameter, about (mm)'));
         }
         if (profile?.kind === 'plate' && job.operation === 'edge') {
             rows.push(numberField('toolDiameter', 'Tool diameter (mm)'));
@@ -267,7 +272,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
                 ? 'Start inside the pocket near the corner, at probing depth.'
                 : 'Start outside the corner, diagonally off it, at probing depth.';
         case 'bore':
-            return 'Start inside the hole, at probing depth; near the middle is enough.';
+            return 'Start inside the hole, at probing depth; anywhere inside works, near the middle is quickest.';
         default:
             return '';
         }

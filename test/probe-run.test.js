@@ -23,7 +23,7 @@ test('probe reports are read, with any number of axes', () => {
 
 test('each touch counts, fast and slow passes alike', () => {
     assert.equal(countProbes(buildPlan('z', probe3d, { wcs: 'G54' })), 2);
-    assert.equal(countProbes(buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY' })), 8);
+    assert.equal(countProbes(buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY', diameter: 20 })), 8);
 });
 
 test('the probe input is read from Grbl\'s Pn: field', () => {
