@@ -1982,3 +1982,42 @@ dialog.sheet::backdrop {
     margin: 0;
     text-align: right;
 }
+
+/* The picture of a probing run (probe/diagram.js). */
+.probe-diagram {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+}
+
+.probe-svg {
+    width: 100%;
+    max-width: 320px;
+    height: auto;
+}
+
+.probe-svg .pd-stock { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.5; }
+.probe-svg .pd-pocket,
+.probe-svg .pd-hole { fill: var(--bg); stroke: var(--border); stroke-width: 1.5; }
+.probe-svg .pd-plate { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; }
+.probe-svg .pd-tool { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
+.probe-svg .pd-face { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.probe-svg .pd-probe { fill: var(--warn); }
+.probe-svg .pd-move { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.probe-svg .pd-touch line { stroke: var(--accent); stroke-width: 2.5; }
+.probe-svg .pd-touch polygon { fill: var(--accent); }
+.probe-svg .pd-touch.done line { stroke: var(--ok); }
+.probe-svg .pd-touch.done polygon { fill: var(--ok); }
+.probe-svg .pd-touch.active { animation: probe-blink 1s ease-in-out infinite; }
+.probe-svg .pd-origin { stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 5 3; fill: var(--ok); font-size: 12px; font-weight: 700; }
+.probe-svg text.pd-origin { stroke: none; }
+.probe-svg .pd-label { fill: var(--muted); font-size: 12px; }
+
+@keyframes probe-blink {
+    50% { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .probe-svg .pd-touch.active { animation: none; }
+}
