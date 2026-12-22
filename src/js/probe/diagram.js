@@ -183,10 +183,11 @@ function edgeView(profile, edge, setOrigin) {
  * @brief Draws a corner, seen from above.
  * @param corner - 'front-left', 'front-right', 'back-left' or 'back-right'
  * @param inside - true for a pocket's corner
+ * @param pocketSize - the pocket's width, about, mm (inside only)
  * @param setOrigin - whether the origin is set at the corner
  * @return the shapes
  */
-function cornerView(corner, inside, setOrigin) {
+function cornerView(corner, inside, setOrigin, pocketSize) {
     const flipX = corner.endsWith('right');
     const flipY = corner.startsWith('back');
     let shapes;
@@ -198,7 +199,7 @@ function cornerView(corner, inside, setOrigin) {
             stock(),
             { kind: 'rect', cls: 'pocket', ...pocket },
             text(MID_X, STOCK.y + 12, 'Stock'),
-            text(MID_X + 14, pocket.y + 22, 'Pocket'),
+            text(MID_X, pocket.y + 22, pocketSize > 0 ? `Pocket ~${pocketSize} mm` : 'Pocket'),
             { kind: 'line', cls: 'face', points: [[cx, cy - 36], [cx, cy], [cx + 36, cy]] },
             probeAt(cx + 26, cy - 26),
             arrow([cx + 18, cy - 26], [cx + 3, cy - 26], 0),
@@ -232,10 +233,11 @@ function cornerView(corner, inside, setOrigin) {
 /**
  * @brief Draws a bore, seen from above.
  * @param axes - 'X', 'Y' or 'XY'
+ * @param diameter - the hole's diameter, about, mm
  * @param setOrigin - whether the origin is set at the center
  * @return the shapes
  */
-function boreView(axes, setOrigin) {
+function boreView(axes, setOrigin, diameter) {
     const r = 34;
     const p = [MID_X - 6, MID_Y + 5];
     const shapes = [stock(), text(MID_X, STOCK.y + 14, 'Stock'), { kind: 'circle', cls: 'hole', cx: MID_X, cy: MID_Y, r }];
@@ -256,6 +258,9 @@ function boreView(axes, setOrigin) {
     }
     shapes.push(probeAt(...p));
     shapes.push(text(MID_X + r + 6, MID_Y + 4, setOrigin ? 'center = 0' : 'center', 'origin', 'start'));
+    if (diameter > 0) {
+        shapes.push(text(MID_X, STOCK.y + STOCK.h - 6, `⌀ ~${diameter} mm`));
+    }
     return shapes;
 }
 
@@ -277,9 +282,9 @@ export function probeDiagram(operation, profile, params = {}) {
     case 'edge':
         return EDGES[params.edge] ? { view: 'top', shapes: edgeView(profile, params.edge, setOrigin) } : null;
     case 'corner':
-        return { view: 'top', shapes: cornerView(params.corner || 'front-left', Boolean(params.inside), setOrigin) };
+        return { view: 'top', shapes: cornerView(params.corner || 'front-left', Boolean(params.inside), setOrigin, Number(params.pocketSize)) };
     case 'bore':
-        return { view: 'top', shapes: boreView(params.axes || 'XY', Boolean(params.setOrigin)) };
+        return { view: 'top', shapes: boreView(params.axes || 'XY', Boolean(params.setOrigin), Number(params.diameter)) };
     default:
         return null;
     }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
     canDo, defaultProfile, defaultRelease, kindOperations, normalizeProfile, readProbeState, SCHEMA_VERSION,
 } from '../src/js/probe/profiles.js';
-import { buildPlan, computeResults, contactRadius, evaluate, validate } from '../src/js/probe/operations.js';
+import { buildPlan, computeResults, contactRadius, evaluate, searchWithMargin, validate } from '../src/js/probe/operations.js';
 import { cncjsExpression, toGcode } from '../src/js/probe/grbl-dialect.js';
 
 const plate = normalizeProfile({ id: 'plate', kind: 'plate', thickness: 20, wall: 0, search: 15, release: 1, retract: 5, slowFeed: 25 });
@@ -171,18 +171,18 @@ test('an outside corner slides along the stock before each face', () => {
 });
 
 test('an inside corner probes toward both walls', () => {
-    const lines = toGcode(buildPlan('corner', probe3d, { wcs: 'G54', corner: 'back-right', inside: true }));
-    assert.ok(lines.includes('G91 G38.2 X10 F100'));
+    const lines = toGcode(buildPlan('corner', probe3d, { wcs: 'G54', corner: 'back-right', inside: true, pocketSize: 8 }));
+    assert.ok(lines.includes('G91 G38.2 X10 F100'), 'the pocket width plus 2 mm');
     assert.ok(lines.includes('G91 G38.2 Y10 F100'));
     const contacts = [...touch({ x: -10, y: 0, z: 0 }, { x: -10, y: 0, z: 0 }), ...touch({ x: 0, y: -5, z: 0 }, { x: 0, y: -5, z: 0 })];
     assert.deepEqual(simulate(lines, contacts).offsets, [{ X: -9, Y: -4 }]);
 });
 
 test('a bore finds the center and the diameter, and sets the origin only when asked', () => {
-    const plan = buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY' });
+    const plan = buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY', diameter: 20 });
     const lines = toGcode(plan);
-    assert.ok(lines.includes('G91 G38.2 X-10 F100'));
-    assert.ok(lines.includes('G91 G38.2 X21.5 F100'), 'crosses the hole');
+    assert.ok(lines.includes('G91 G38.2 X-12 F100'), 'the radius plus a margin');
+    assert.ok(lines.includes('G91 G38.2 X24 F100'), 'crosses the hole: the diameter plus a margin');
     assert.ok(lines.includes('G90 G53 G0 X[(global.probe_xm+global.probe_xp)/2]'));
     assert.equal(lines.filter((l) => l.startsWith('G10')).length, 0);
     const contacts = [
@@ -190,9 +190,9 @@ test('a bore finds the center and the diameter, and sets the origin only when as
         ...touch({ x: 0, y: -60, z: 0 }, { x: 0, y: -60, z: 0 }), ...touch({ x: 0, y: -44, z: 0 }, { x: 0, y: -44, z: 0 }),
     ];
     assert.deepEqual(simulate(lines, contacts).gotos, [{ X: -100 }, { Y: -52 }]);
-    assert.deepEqual(computeResults(plan, contacts).measures.map((m) => m.value), [-100, 22, -52, 18]);
+    assert.deepEqual(computeResults(plan, contacts).measures.map((m) => m.value), [-100, 22, 2, -52, 18, -2]);
 
-    const zeroed = buildPlan('bore', probe3d, { wcs: 'G56', axes: 'X', setOrigin: true });
+    const zeroed = buildPlan('bore', probe3d, { wcs: 'G56', axes: 'X', setOrigin: true, diameter: 20 });
     assert.ok(toGcode(zeroed).includes('G10 L2 P3 X[(global.probe_xm+global.probe_xp)/2]'));
 });
 
@@ -206,7 +206,7 @@ test('contacts reported in inches are converted, and the modal state is put back
 });
 
 test('results stop where the run stopped', () => {
-    const plan = buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY' });
+    const plan = buildPlan('bore', probe3d, { wcs: 'G54', axes: 'XY', diameter: 20 });
     const result = computeResults(plan, touch({ x: -110, y: 0, z: 0 }, { x: -110.1, y: 0, z: 0 }));
     assert.equal(result.values.xm, -110.1);
     assert.ok(result.measures.every((m) => Number.isNaN(m.value)));
@@ -245,12 +245,21 @@ test('a pause before the slow pass lets the probe release', () => {
 
 test('a probe that starts right after backing off a wall waits first', () => {
     const profile = normalizeProfile({ ...probe3d, pause: 2 });
-    const bore = toGcode(buildPlan('bore', profile, { wcs: 'G54', axes: 'X' }));
-    const cross = bore.indexOf('G91 G38.2 X21.5 F100');
+    const bore = toGcode(buildPlan('bore', profile, { wcs: 'G54', axes: 'X', diameter: 20 }));
+    const cross = bore.indexOf('G91 G38.2 X24 F100');
     const before = bore.slice(0, cross).filter((l) => !l.startsWith(';') && !l.startsWith('%'));
     assert.deepEqual(before.slice(-2), ['G91 G0 X1.5', 'G4 P2'], 'back off, wait, then cross the hole');
-    const pocket = toGcode(buildPlan('corner', profile, { wcs: 'G54', corner: 'front-left', inside: true }));
+    const pocket = toGcode(buildPlan('corner', profile, { wcs: 'G54', corner: 'front-left', inside: true, pocketSize: 8 }));
     const second = pocket.indexOf('G91 G38.2 Y-10 F100');
     const prior = pocket.slice(0, second).filter((l) => !l.startsWith(';') && !l.startsWith('%'));
     assert.equal(prior.at(-1), 'G4 P2');
+});
+
+test('bores and pockets search as far as their size needs, with a margin', () => {
+    assert.equal(searchWithMargin(5), 7, 'at least 2 mm');
+    assert.equal(searchWithMargin(50), 60, 'a fifth of the size');
+    assert.match(validate('bore', probe3d, { wcs: 'G54', axes: 'X' }).join(), /how large the hole is/);
+    assert.match(validate('corner', probe3d, { wcs: 'G54', corner: 'front-left', inside: true }).join(), /how wide the pocket is/);
+    const big = toGcode(buildPlan('bore', probe3d, { wcs: 'G54', axes: 'Y', diameter: 50 }));
+    assert.ok(big.includes('G91 G38.2 Y-30 F100') && big.includes('G91 G38.2 Y60 F100'));
 });

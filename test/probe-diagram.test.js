@@ -14,10 +14,10 @@ const cases = [
     ['z', probe3d, {}],
     ...['left', 'right', 'front', 'back'].flatMap((edge) => [['edge', plate, { edge, toolDiameter: 6 }], ['edge', probe3d, { edge }]]),
     ...['front-left', 'front-right', 'back-left', 'back-right'].flatMap((corner) => [
-        ['corner', probe3d, { corner, offset: 10 }], ['corner', probe3d, { corner, inside: true }]]),
-    ['bore', probe3d, { axes: 'X' }],
-    ['bore', probe3d, { axes: 'Y' }],
-    ['bore', probe3d, { axes: 'XY' }],
+        ['corner', probe3d, { corner, offset: 10 }], ['corner', probe3d, { corner, inside: true, pocketSize: 30 }]]),
+    ['bore', probe3d, { axes: 'X', diameter: 20 }],
+    ['bore', probe3d, { axes: 'Y', diameter: 20 }],
+    ['bore', probe3d, { axes: 'XY', diameter: 20 }],
 ];
 
 /**

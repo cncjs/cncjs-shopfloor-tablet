@@ -112,6 +112,21 @@ function touch(steps, profile, axis, dir, search, name) {
 }
 
 /**
+ * @brief Returns how far to search for a wall at most this far away.
+ *
+ * The size of a hole or pocket is a rough guess, so a margin of a fifth of
+ * it, at least 2 mm, is added. A guess too small fails with ALARM:5 (no
+ * contact); one too large only gives the probe more room, as G38.2 stops at
+ * the first contact.
+ *
+ * @param distance - the largest expected distance to the wall, mm
+ * @return the search distance, mm
+ */
+export function searchWithMargin(distance) {
+    return Math.round((distance + Math.max(2, distance * 0.2)) * 100) / 100;
+}
+
+/**
  * @brief Adds the profile's pause, which gives the probe time to settle and
  *        release before the next probe starts.
  *
@@ -236,6 +251,9 @@ const OPERATIONS = {
             if (!params.inside && !(Number(params.offset) > 0)) {
                 problems.push('Set how far to move along the stock before probing.');
             }
+            if (params.inside && !(Number(params.pocketSize) > 0)) {
+                problems.push('Set about how wide the pocket is.');
+            }
             return problems;
         },
         build(profile, params) {
@@ -247,11 +265,13 @@ const OPERATIONS = {
             // Away from a face before moving along it, so the probe doesn't drag.
             const backOff = Math.max(profile.retract, profile.release);
             if (params.inside) {
-                // Inside a pocket: both walls are straight ahead.
-                touch(steps, profile, 'X', dirX, profile.search, 'cx');
+                // Inside a pocket: both walls are straight ahead, each at most
+                // the pocket's width away from anywhere inside it.
+                const search = searchWithMargin(Number(params.pocketSize));
+                touch(steps, profile, 'X', dirX, search, 'cx');
                 move(steps, 'X', -dirX * backOff);
                 pause(steps, profile);
-                touch(steps, profile, 'Y', dirY, profile.search, 'cy');
+                touch(steps, profile, 'Y', dirY, search, 'cy');
                 retractFrom(steps, 'Y', 'cy', dirY, profile.retract);
             } else {
                 // Outside, from beyond the corner: slide along the side of the
@@ -280,26 +300,34 @@ const OPERATIONS = {
 
     bore: {
         validate(profile, params) {
-            return ['X', 'Y', 'XY'].includes(params.axes) ? [] : ['Choose X, Y or both.'];
+            const problems = ['X', 'Y', 'XY'].includes(params.axes) ? [] : ['Choose X, Y or both.'];
+            if (!(Number(params.diameter) > 0)) {
+                problems.push('Set about how large the hole is.');
+            }
+            return problems;
         },
         build(profile, params) {
             const steps = [];
             const measures = [];
             const center = {};
             const tip = 2 * contactRadius(profile, params);
+            const diameter = Number(params.diameter);
             for (const axis of params.axes.split('')) {
                 const a = axis.toLowerCase();
-                // The first wall, then across the hole to the other one; the
-                // middle of any chord is the center in that axis, so starting
-                // off center is fine.
-                touch(steps, profile, axis, -1, profile.search, `${a}m`);
+                // The first wall: from anywhere inside, at most the radius
+                // away. Then across the hole to the other one, at most the
+                // diameter from the first contact. The middle of any chord is
+                // the center in that axis, so starting off center is fine.
+                touch(steps, profile, axis, -1, searchWithMargin(diameter / 2), `${a}m`);
                 move(steps, axis, profile.release);
                 pause(steps, profile);
-                touch(steps, profile, axis, 1, 2 * profile.search + profile.release, `${a}p`);
+                touch(steps, profile, axis, 1, searchWithMargin(diameter), `${a}p`);
                 center[axis] = `($${a}m+$${a}p)/2`;
                 steps.push({ kind: 'goto', axis, expr: center[axis], say: `Move to the middle in ${axis}` });
+                const measured = `$${a}p-$${a}m${tip ? `+${fmt(tip)}` : ''}`;
                 measures.push({ label: `Center ${axis} (machine)`, expr: center[axis] });
-                measures.push({ label: `Diameter in ${axis}`, expr: `$${a}p-$${a}m${tip ? `+${fmt(tip)}` : ''}` });
+                measures.push({ label: `Diameter in ${axis}`, expr: measured });
+                measures.push({ label: `Off the expected ${fmt(diameter)} mm, in ${axis}`, expr: `${measured}-${fmt(diameter)}` });
             }
             if (params.setOrigin) {
                 setOrigin(steps, params.wcs, center, 'the center');
@@ -342,7 +370,8 @@ export function validate(operation, profile, params = {}) {
  * @param operation - a name from OPERATIONS in profiles.js
  * @param profile - a normalized profile
  * @param params - the job's parameters: wcs, setOrigin, and per operation
- *        edge, corner + inside + offset, axes, toolDiameter (plate)
+ *        edge, corner + inside + offset or pocketSize, axes + diameter (bore),
+ *        toolDiameter (plate)
  * @return { operation, wcs, steps, measures, problems }; steps is empty when
  *         there are problems
  */
