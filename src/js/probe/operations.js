@@ -170,6 +170,12 @@ function move(steps, axis, distance, feed = null) {
  * end that much short. Measured from the contact, the probe ends exactly
  * the retract distance away from the touched point.
  *
+ * The rule for every plan: after a touch, a relative move on that axis is
+ * only used to back off for another probe on the same axis (the release
+ * before the slow pass, a bore's move before crossing the hole), where the
+ * next contact is what counts. Any other move on that axis goes to a
+ * position computed from the contact.
+ *
  * @param steps - the plan to add to
  * @param axis - the axis letter
  * @param name - the stored contact
@@ -262,14 +268,16 @@ const OPERATIONS = {
             const dirX = sign * corner.dirX;
             const dirY = sign * corner.dirY;
             const steps = [];
-            // Away from a face before moving along it, so the probe doesn't drag.
+            // Away from a face before moving along it, so the probe doesn't drag;
+            // measured from the contact, like every move after a touch that
+            // isn't followed by another probe on that axis.
             const backOff = Math.max(profile.retract, profile.release);
             if (params.inside) {
                 // Inside a pocket: both walls are straight ahead, each at most
                 // the pocket's width away from anywhere inside it.
                 const search = searchWithMargin(Number(params.pocketSize));
                 touch(steps, profile, 'X', dirX, search, 'cx');
-                move(steps, 'X', -dirX * backOff);
+                retractFrom(steps, 'X', 'cx', dirX, backOff);
                 pause(steps, profile);
                 touch(steps, profile, 'Y', dirY, search, 'cy');
                 retractFrom(steps, 'Y', 'cy', dirY, profile.retract);
@@ -280,7 +288,7 @@ const OPERATIONS = {
                 const offset = Number(params.offset);
                 move(steps, 'Y', dirY * offset, profile.moveFeed);
                 touch(steps, profile, 'X', dirX, profile.search, 'cx');
-                move(steps, 'X', -dirX * backOff);
+                retractFrom(steps, 'X', 'cx', dirX, backOff);
                 move(steps, 'Y', -dirY * offset, profile.moveFeed);
                 move(steps, 'X', dirX * (backOff + offset), profile.moveFeed);
                 touch(steps, profile, 'Y', dirY, profile.search, 'cy');

@@ -160,11 +160,11 @@ test('an outside corner slides along the stock before each face', () => {
     assert.deepEqual(moves, [
         'G91 G1 Y10 F500',      // along the left face
         'G91 G0 X-1.5',         // release, first touch
-        'G91 G0 X-2',           // away from the left face
         'G91 G1 Y-10 F500',     // back beside the corner
         'G91 G1 X12 F500',      // in front of the front face
         'G91 G0 Y-1.5',         // release, second touch
     ]);
+    assert.ok(toGcode(plan).includes('G90 G53 G0 X[global.probe_cx-2]'), 'away from the left face, from its contact');
     assert.ok(toGcode(plan).includes('G90 G53 G0 Y[global.probe_cy-2]'), 'retracts from the front face');
     const contacts = [...touch({ x: -100, y: 0, z: 0 }, { x: -100, y: 0, z: 0 }), ...touch({ x: 0, y: -80, z: 0 }, { x: 0, y: -80, z: 0 })];
     assert.deepEqual(simulate(toGcode(plan), contacts).offsets, [{ X: -99, Y: -79 }]);
@@ -262,4 +262,37 @@ test('bores and pockets search as far as their size needs, with a margin', () =>
     assert.match(validate('corner', probe3d, { wcs: 'G54', corner: 'front-left', inside: true }).join(), /how wide the pocket is/);
     const big = toGcode(buildPlan('bore', probe3d, { wcs: 'G54', axes: 'Y', diameter: 50 }));
     assert.ok(big.includes('G91 G38.2 Y-30 F100') && big.includes('G91 G38.2 Y60 F100'));
+});
+
+test('after a touch, every move on that axis is measured from the contact, unless another probe on it follows', () => {
+    const cases = [
+        ['z', plate, {}], ['edge', probe3d, { edge: 'left' }], ['edge', plate, { edge: 'back', toolDiameter: 6 }],
+        ...['front-left', 'back-right'].flatMap((corner) => [
+            ['corner', probe3d, { corner, offset: 10 }], ['corner', probe3d, { corner, inside: true, pocketSize: 30 }]]),
+        ['bore', probe3d, { axes: 'XY', diameter: 20 }],
+    ];
+    for (const [operation, profile, params] of cases) {
+        const steps = buildPlan(operation, profile, { wcs: 'G54', ...params }).steps;
+        const touched = new Set();    // axes whose position is past a contact by the overshoot
+        steps.forEach((step, i) => {
+            if (step.kind === 'probe') {
+                touched.add(step.axis);
+            } else if (step.kind === 'goto') {
+                touched.delete(step.axis);
+            } else if (step.kind === 'move' && touched.has(step.axis)) {
+                const next = steps.slice(i + 1).find((s) => s.kind === 'probe' || (s.kind === 'move' && s.axis === step.axis) || s.kind === 'goto');
+                assert.ok(next?.kind === 'probe' && next.axis === step.axis,
+                    `${operation} ${JSON.stringify(params)}: step ${i} moves ${step.axis} relative after a touch`);
+            }
+        });
+        assert.equal(touched.size, 0, `${operation} ${JSON.stringify(params)}: ends at positions from the contacts`);
+    }
+});
+
+test('a pocket corner ends exactly the back-off and the retract away from its walls', () => {
+    const lines = toGcode(buildPlan('corner', probe3d, { wcs: 'G54', corner: 'front-left', inside: true, pocketSize: 30 }));
+    // Each axis stops 15 microns past its contact; the end position does not depend on it.
+    const run = simulate(lines, [...touch({ x: -100.01, y: 0, z: 0 }, { x: -100, y: 0, z: 0 }), ...touch({ x: 0, y: -50.01, z: 0 }, { x: 0, y: -50, z: 0 })]);
+    assert.deepEqual(run.offsets, [{ X: -101, Y: -51 }]);
+    assert.deepEqual(run.gotos, [{ X: -98 }, { Y: -48 }], 'X 2 mm and Y 2 mm off the walls, from the contacts');
 });
