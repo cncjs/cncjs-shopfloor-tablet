@@ -1,0 +1,335 @@
+/*
+ * Settings > Probes: the list of probe profiles, and the sheet to add,
+ * change and delete one.
+ *
+ * The profiles live on the cncjs server (probe/store.js). The list is read
+ * again each time Settings opens, so changes made on another device show up.
+ */
+
+import { $, $$, el } from '../dom.js';
+import { PROBE_KINDS, defaultProfile, kindOperations, normalizeProfile } from '../probe/profiles.js';
+import { OPERATION_LABELS } from '../probe/operations.js';
+
+const KIND_HINTS = {
+    plate: 'Touches the tool in the spindle: for Z, and for an edge with the plate against the side of the stock.',
+    probe3d: 'A touch probe in the spindle: Z, edges, corners and bores.',
+    needle: 'A thin insulated needle for tight spots; works only on metal (conductive) workpieces.',
+};
+
+const INPUT_CHOICES = [[null, 'Don\'t check'], [false, 'Normal ($6=0)'], [true, 'Inverted ($6=1)']];
+
+const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
+
+/**
+ * @brief Describes a profile in one line for the list.
+ * @param profile - a normalized profile
+ * @return e.g. 'Touch plate or block · 20 mm thick · Z surface, Edge'
+ */
+export function describeProfile(profile) {
+    const size = profile.kind === 'plate'
+        ? `${fmt(profile.thickness)} mm thick`
+        : `tip ${fmt(profile.tipDiameter)} mm`;
+    const ops = profile.operations.map((op) => OPERATION_LABELS[op]).join(', ') || 'no operations';
+    return `${PROBE_KINDS[profile.kind]} · ${size} · ${ops}`;
+}
+
+/**
+ * @brief Reads the edited values and checks them.
+ * @param draft - the profile being edited, with the switches and choices
+ * @param text - the typed values by field: thickness, wall, tipDiameter,
+ *        fastFeed, slowFeed, search, retract, moveFeed
+ * @return { profile, problems }; profile is null when there are problems
+ */
+export function readProfileForm(draft, text) {
+    const problems = [];
+    const values = {};
+    const read = (key, label, { positive = false, needed = true } = {}) => {
+        const raw = String(text[key] ?? '').trim().replace(',', '.');
+        const n = Number(raw);
+        if (!needed) {
+            values[key] = draft[key];
+            return;
+        }
+        if (raw === '' || !Number.isFinite(n) || n < 0 || (positive && n === 0)) {
+            problems.push(`${label} must be a number${positive ? ' above 0' : ' of 0 or more'}.`);
+            return;
+        }
+        values[key] = n;
+    };
+    const plate = draft.kind === 'plate';
+    read('thickness', 'Plate thickness', { needed: plate });
+    read('wall', 'Side wall', { needed: plate });
+    read('tipDiameter', 'Tip diameter', { needed: !plate });
+    read('fastFeed', 'Feed', { positive: true });
+    read('search', 'Search distance', { positive: true });
+    read('retract', 'Back-off');
+    read('moveFeed', 'Move feed', { positive: true, needed: draft.operations.includes('corner') });
+    read('slowFeed', 'Slow feed', { positive: true, needed: draft.slowProbe });
+    if (draft.slowProbe && values.retract === 0) {
+        problems.push('Probing again slowly needs a back-off above 0.');
+    }
+    if (!draft.operations.length) {
+        problems.push('Choose at least one use.');
+    }
+    if (problems.length) {
+        return { profile: null, problems };
+    }
+    return { profile: normalizeProfile({ ...draft, ...values }), problems };
+}
+
+/**
+ * @brief Connects Settings > Probes.
+ * @param options.store - the probe store from createProbeStore()
+ * @param options.confirm - the confirmation sheet from createConfirm()
+ * @param options.router - the router, to read the profiles again when Settings opens
+ * @param options.root - the document
+ * @return { edit(id), add() } to open the sheet from elsewhere (the Probe tab)
+ */
+export function mountProbeProfiles({ store, confirm, router, root = document }) {
+    const list = $('#probe-profiles-list', root);
+    const message = $('#probe-profiles-message', root);
+    const addButton = $('#probe-profile-add', root);
+    const dialog = $('#profile-dialog', root);
+    const title = $('#profile-title', root);
+    const nameInput = $('#profile-name', root);
+    const kindSeg = $('#profile-kind-seg', root);
+    const kindHint = $('#profile-kind-hint', root);
+    const opsBox = $('#profile-ops', root);
+    const inputSeg = $('#profile-input-seg', root);
+    const errorBox = $('#profile-error', root);
+    const deleteButton = $('#profile-delete', root);
+    const saveButton = $('#profile-save', root);
+    const inputs = {
+        thickness: $('#profile-thickness', root),
+        wall: $('#profile-wall', root),
+        tipDiameter: $('#profile-tip', root),
+        fastFeed: $('#profile-fast-feed', root),
+        search: $('#profile-search', root),
+        retract: $('#profile-retract', root),
+        moveFeed: $('#profile-move-feed', root),
+        slowFeed: $('#profile-slow-feed', root),
+    };
+    const switches = {
+        slowProbe: $('#profile-slow', root),
+        checkContinuity: $('#profile-continuity', root),
+        conductiveOnly: $('#profile-conductive', root),
+        spindleOff: $('#profile-spindle-off', root),
+    };
+
+    let draft = null;     // the profile being edited
+    let isNew = false;
+
+    /**
+     * @brief Shows the list of profiles.
+     * @param profiles - the profiles to show
+     */
+    function renderList(profiles) {
+        if (!profiles.length) {
+            list.replaceChildren(el('p', { class: 'label', style: 'margin: 0' }, 'No probes set up yet.'));
+            return;
+        }
+        list.replaceChildren(...profiles.map((profile) => el('div', { class: 'probe-profile-row' },
+            el('span', { class: 'grow' },
+                el('span', { class: 'name' }, profile.name),
+                el('span', { class: 'label' }, describeProfile(profile))),
+            el('button', { type: 'button', class: 'btn small', onclick: () => openEditor(profile) }, 'Edit'))));
+    }
+
+    /**
+     * @brief Shows or hides a message under the list.
+     * @param text - the message, or '' to hide it
+     */
+    function showMessage(text) {
+        message.textContent = text;
+        message.hidden = !text;
+    }
+
+    /**
+     * @brief Reads the profiles from the server and shows them.
+     */
+    async function refresh() {
+        try {
+            await store.load();
+            showMessage('');
+        } catch (err) {
+            showMessage(`Could not read the probes from the cncjs server: ${err.message}`);
+        }
+    }
+
+    /**
+     * @brief Shows the parts of the sheet that depend on the kind, the uses and the switches.
+     */
+    function renderEditor() {
+        kindSeg.replaceChildren(...Object.entries(PROBE_KINDS).map(([kind, label]) => el('button', {
+            type: 'button',
+            'aria-pressed': draft.kind === kind ? 'true' : 'false',
+            onclick: () => changeKind(kind),
+        }, label)));
+        kindHint.textContent = KIND_HINTS[draft.kind];
+        nameInput.placeholder = PROBE_KINDS[draft.kind];
+        opsBox.replaceChildren(...kindOperations(draft.kind).map((op) => el('button', {
+            type: 'button',
+            class: 'btn small',
+            'aria-pressed': draft.operations.includes(op) ? 'true' : 'false',
+            onclick: () => {
+                draft.operations = draft.operations.includes(op)
+                    ? draft.operations.filter((o) => o !== op)
+                    : kindOperations(draft.kind).filter((o) => o === op || draft.operations.includes(o));
+                renderEditor();
+            },
+        }, OPERATION_LABELS[op])));
+        inputSeg.replaceChildren(...INPUT_CHOICES.map(([value, label]) => el('button', {
+            type: 'button',
+            'aria-pressed': draft.invertedInput === value ? 'true' : 'false',
+            onclick: () => {
+                draft.invertedInput = value;
+                renderEditor();
+            },
+        }, label)));
+        for (const [key, button] of Object.entries(switches)) {
+            button.setAttribute('aria-checked', draft[key] ? 'true' : 'false');
+        }
+        for (const node of $$('[data-kinds]', dialog)) {
+            node.hidden = !node.dataset.kinds.split(' ').includes(draft.kind);
+        }
+        for (const node of $$('[data-ops]', dialog)) {
+            node.hidden = !draft.operations.includes(node.dataset.ops);
+        }
+        for (const node of $$('[data-slow]', dialog)) {
+            node.hidden = !draft.slowProbe;
+        }
+    }
+
+    /**
+     * @brief Switches the kind of the profile being edited.
+     *
+     * A new profile starts over with the typical values of that kind. A
+     * saved one keeps its typed values, so switching back and forth loses
+     * nothing; its uses become everything the new kind can do.
+     *
+     * @param kind - a key of PROBE_KINDS
+     */
+    function changeKind(kind) {
+        if (kind === draft.kind) {
+            return;
+        }
+        if (isNew) {
+            draft = { ...defaultProfile(kind), id: draft.id };
+            fillInputs();
+        } else {
+            draft.kind = kind;
+            draft.operations = kindOperations(kind);
+        }
+        renderEditor();
+    }
+
+    /**
+     * @brief Puts the draft's values into the number fields.
+     */
+    function fillInputs() {
+        for (const [key, input] of Object.entries(inputs)) {
+            input.value = fmt(draft[key]);
+        }
+    }
+
+    /**
+     * @brief Opens the sheet for a profile.
+     * @param profile - the profile to change, or null for a new one
+     */
+    function openEditor(profile) {
+        isNew = !profile;
+        draft = { ...(profile || defaultProfile('plate')) };
+        title.textContent = isNew ? 'Add a probe' : 'Change probe';
+        nameInput.value = isNew ? '' : draft.name;
+        fillInputs();
+        deleteButton.hidden = isNew;
+        errorBox.hidden = true;
+        renderEditor();
+        dialog.showModal();
+        nameInput.focus();
+    }
+
+    /**
+     * @brief Checks and saves the profile being edited, then closes the sheet.
+     */
+    async function save() {
+        draft.name = nameInput.value;
+        const text = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
+        const { profile, problems } = readProfileForm(draft, text);
+        if (!profile) {
+            errorBox.textContent = problems.join(' ');
+            errorBox.hidden = false;
+            return;
+        }
+        saveButton.disabled = true;
+        try {
+            await store.save(profile);
+            dialog.close('saved');
+        } catch (err) {
+            errorBox.textContent = `Could not save on the cncjs server: ${err.message}`;
+            errorBox.hidden = false;
+        } finally {
+            saveButton.disabled = false;
+        }
+    }
+
+    for (const [key, button] of Object.entries(switches)) {
+        button.addEventListener('click', () => {
+            draft[key] = !draft[key];
+            renderEditor();
+        });
+    }
+    saveButton.addEventListener('click', save);
+    deleteButton.addEventListener('click', async () => {
+        const ok = await confirm.ask({
+            title: `Delete ${draft.name}?`,
+            message: 'The probe is removed for every device. Saved probing settings that use it stop working.',
+            confirmLabel: 'Delete',
+        });
+        if (!ok) {
+            return;
+        }
+        try {
+            await store.remove(draft.id);
+            dialog.close('deleted');
+        } catch (err) {
+            errorBox.textContent = `Could not delete on the cncjs server: ${err.message}`;
+            errorBox.hidden = false;
+        }
+    });
+    addButton.addEventListener('click', () => openEditor(null));
+    // A tap on the backdrop lands on the dialog element itself.
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+            dialog.close('cancel');
+        }
+    });
+
+    store.subscribe(renderList);
+    renderList(store.get().profiles);
+    router.subscribe(({ panels }) => {
+        if (panels.includes('settings')) {
+            refresh();
+        }
+    });
+    refresh();
+
+    return {
+        /**
+         * @brief Opens the sheet for an existing profile.
+         * @param id - the profile's id
+         */
+        edit(id) {
+            const profile = store.get().profiles.find((p) => p.id === id);
+            if (profile) {
+                openEditor(profile);
+            }
+        },
+        /**
+         * @brief Opens the sheet for a new profile.
+         */
+        add() {
+            openEditor(null);
+        },
+    };
+}
