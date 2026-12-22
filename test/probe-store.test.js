@@ -67,7 +67,7 @@ test('a server error is passed on and changes nothing', async () => {
 const draft = (values) => ({ ...normalizeProfile({ kind: 'plate' }), ...values });
 const text = (values) => ({
     thickness: '20', wall: '0', tipDiameter: '', fastFeed: '100', search: '15',
-    release: '1', retract: '5', moveFeed: '500', slowFeed: '25', ...values,
+    release: '1', pause: '0.5', retract: '5', moveFeed: '500', slowFeed: '25', ...values,
 });
 
 test('the form is read with commas, and only the fields the kind uses are needed', () => {

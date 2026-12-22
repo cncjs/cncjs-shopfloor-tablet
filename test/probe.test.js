@@ -129,7 +129,7 @@ test('Z with a plate sets the surface the plate thickness below the contact', ()
     assert.equal(lines[lines.indexOf('G91 G38.2 Z-15 F100') - 1], '%params.PRB.result=0');
     assert.ok(lines.includes('%global.probe_zc=params.PRB.result==1?+params.PRB.z:0/0'));
     assert.ok(lines.includes('G10 L2 P2 Z[global.probe_zc-20]'));
-    assert.equal(lines.at(-2), 'G91 G0 Z5', 'lifts by the retract');
+    assert.equal(lines.at(-2), 'G90 G53 G0 Z[global.probe_zc+5]', 'lifts to the retract above the touch');
     assert.equal(lines.at(-1), 'G90');
     const contacts = touch({ x: -100, y: -50, z: -60.3 }, { x: -100, y: -50, z: -60 });
     assert.deepEqual(simulate(lines, contacts).offsets, [{ Z: -80 }]);
@@ -144,7 +144,7 @@ test('an edge is offset by the tip radius toward the stock', () => {
     const backLines = toGcode(buildPlan('edge', probe3d, { wcs: 'G54', edge: 'back' }));
     assert.ok(backLines.includes('G91 G38.2 Y-10 F100'));
     assert.deepEqual(simulate(backLines, touch({ x: 0, y: -20.1, z: 0 }, { x: 0, y: -20, z: 0 })).offsets, [{ Y: -21 }]);
-    assert.equal(backLines.at(-2), 'G91 G0 Y2', 'retracts away from the stock');
+    assert.equal(backLines.at(-2), 'G90 G53 G0 Y[global.probe_ec+2]', 'retracts away from the stock');
 });
 
 test('an edge with a plate uses the tool diameter and the plate wall', () => {
@@ -164,8 +164,8 @@ test('an outside corner slides along the stock before each face', () => {
         'G91 G1 Y-10 F500',     // back beside the corner
         'G91 G1 X12 F500',      // in front of the front face
         'G91 G0 Y-1.5',         // release, second touch
-        'G91 G0 Y-2',           // retract
     ]);
+    assert.ok(toGcode(plan).includes('G90 G53 G0 Y[global.probe_cy-2]'), 'retracts from the front face');
     const contacts = [...touch({ x: -100, y: 0, z: 0 }, { x: -100, y: 0, z: 0 }), ...touch({ x: 0, y: -80, z: 0 }, { x: 0, y: -80, z: 0 })];
     assert.deepEqual(simulate(toGcode(plan), contacts).offsets, [{ X: -99, Y: -79 }]);
 });
@@ -223,4 +223,22 @@ test('a probe the controller rejects leaves no old contact behind', () => {
     const second = simulate(lines, [], first.state);
     assert.equal(first.state.params.PRB.z, '-60', 'the old report is still there');
     assert.ok(Number.isNaN(second.offsets[0].Z));
+});
+
+test('the retract is measured from the touch, not from where the axis stopped', () => {
+    // The axis stops a few microns past the contact; Grbl reports the contact.
+    const lines = toGcode(buildPlan('z', normalizeProfile({ ...plate, thickness: 18.97, retract: 11.03 }), { wcs: 'G54' }));
+    const run = simulate(lines, touch({ x: 0, y: 0, z: -60.2 }, { x: 0, y: 0, z: -60.004 }));
+    const surface = run.offsets[0].Z;
+    const end = run.gotos[0].Z;
+    assert.equal(Math.round((end - surface) * 1000) / 1000, 30, 'work Z 30.000 = thickness + retract');
+});
+
+test('a pause before the slow pass lets the probe release', () => {
+    const lines = toGcode(buildPlan('z', normalizeProfile({ ...plate, pause: 0.5 }), { wcs: 'G54' }));
+    const order = ['G91 G0 Z1', 'G4 P0.5', 'G91 G38.2 Z-2 F25'].map((l) => lines.indexOf(l));
+    assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], 'back off, wait, then the slow pass');
+    const none = toGcode(buildPlan('z', normalizeProfile({ ...plate, pause: 0 }), { wcs: 'G54' }));
+    assert.equal(none.some((l) => l.startsWith('G4')), false);
+    assert.equal(normalizeProfile({}).pause, 0.5);
 });

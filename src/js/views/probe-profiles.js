@@ -35,7 +35,7 @@ export function describeProfile(profile) {
  * @brief Reads the edited values and checks them.
  * @param draft - the profile being edited, with the switches and choices
  * @param text - the typed values by field: thickness, wall, tipDiameter,
- *        fastFeed, slowFeed, search, release, retract, moveFeed
+ *        fastFeed, slowFeed, search, release, pause, retract, moveFeed
  * @return { profile, problems }; profile is null when there are problems
  */
 export function readProfileForm(draft, text) {
@@ -61,6 +61,7 @@ export function readProfileForm(draft, text) {
     read('fastFeed', 'Feed', { positive: true });
     read('search', 'Search distance', { positive: true });
     read('release', 'Release distance', { positive: true });
+    read('pause', 'Pause');
     read('retract', 'Retract');
     read('moveFeed', 'Move feed', { positive: true, needed: draft.operations.includes('corner') });
     read('slowFeed', 'Slow feed', { positive: true });
@@ -102,6 +103,7 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
         fastFeed: $('#profile-fast-feed', root),
         search: $('#profile-search', root),
         release: $('#profile-release', root),
+        pause: $('#profile-pause', root),
         retract: $('#profile-retract', root),
         moveFeed: $('#profile-move-feed', root),
         slowFeed: $('#profile-slow-feed', root),

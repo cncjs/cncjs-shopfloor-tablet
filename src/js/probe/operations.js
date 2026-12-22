@@ -17,6 +17,7 @@
  *   { kind: 'move', axis, distance, feed }   relative move; feed null for a rapid
  *   { kind: 'store', name, axis }            keep the last contact's position
  *   { kind: 'goto', axis, expr }             machine position from an expression
+ *   { kind: 'dwell', seconds }               wait
  *   { kind: 'origin', wcs, values }          set the work offset origin, { X: expr, ... }
  * Each step also has `say`, a short description for the operator.
  *
@@ -102,6 +103,10 @@ function touch(steps, profile, axis, dir, search, name) {
         kind: 'move', axis, distance: -dir * profile.release, feed: null,
         say: `Back off ${fmt(profile.release)} mm`,
     });
+    if (profile.pause > 0) {
+        // Gives the probe time to settle and release before the measuring pass.
+        steps.push({ kind: 'dwell', seconds: profile.pause, say: `Wait ${fmt(profile.pause)} s` });
+    }
     steps.push({
         kind: 'probe', axis, distance: dir * (profile.release + SLOW_SEARCH_MARGIN), feed: profile.slowFeed,
         say: `Probe again slowly at ${fmt(profile.slowFeed)} mm/min`,
@@ -123,6 +128,31 @@ function move(steps, axis, distance, feed = null) {
     steps.push({
         kind: 'move', axis, distance, feed,
         say: `Move ${axis} ${signed(distance)} mm${feed ? ` at ${fmt(feed)} mm/min` : ''}`,
+    });
+}
+
+/**
+ * @brief Adds the retract after a measurement: back away from the contact,
+ *        to a machine position measured from the contact itself.
+ *
+ * Not a relative move: the axis stops a few microns past the contact (it
+ * has to decelerate after the probe triggers), so a relative retract would
+ * end that much short. Measured from the contact, the probe ends exactly
+ * the retract distance away from the touched point.
+ *
+ * @param steps - the plan to add to
+ * @param axis - the axis letter
+ * @param name - the stored contact
+ * @param dir - 1 or -1, the direction the probe moved toward the face
+ * @param distance - the retract, mm
+ */
+function retractFrom(steps, axis, name, dir, distance) {
+    if (!(distance > 0)) {
+        return;
+    }
+    steps.push({
+        kind: 'goto', axis, expr: `$${name}${dir > 0 ? '-' : '+'}${fmt(distance)}`,
+        say: `Move ${axis} to ${fmt(distance)} mm from the touch`,
     });
 }
 
@@ -159,7 +189,7 @@ const OPERATIONS = {
                     thickness ? `the surface, ${fmt(thickness)} mm below the contact` : 'the contact');
             }
             // Lift clear, so a plate can be taken away.
-            move(steps, 'Z', profile.retract);
+            retractFrom(steps, 'Z', 'zc', -1, profile.retract);
             return { steps, measures: [{ label: 'Surface Z (machine)', expr: surface }] };
         },
     },
@@ -177,7 +207,7 @@ const OPERATIONS = {
             if (params.setOrigin !== false) {
                 setOrigin(steps, params.wcs, { [axis]: face }, `the ${label.toLowerCase()}`);
             }
-            move(steps, axis, -dir * profile.retract);
+            retractFrom(steps, axis, 'ec', dir, profile.retract);
             return { steps, measures: [{ label: `${label} (machine ${axis})`, expr: face }] };
         },
     },
@@ -206,7 +236,7 @@ const OPERATIONS = {
                 touch(steps, profile, 'X', dirX, profile.search, 'cx');
                 move(steps, 'X', -dirX * backOff);
                 touch(steps, profile, 'Y', dirY, profile.search, 'cy');
-                move(steps, 'Y', -dirY * profile.retract);
+                retractFrom(steps, 'Y', 'cy', dirY, profile.retract);
             } else {
                 // Outside, from beyond the corner: slide along the side of the
                 // stock before probing each face, and back again, so the probe
@@ -218,7 +248,7 @@ const OPERATIONS = {
                 move(steps, 'Y', -dirY * offset, profile.moveFeed);
                 move(steps, 'X', dirX * (backOff + offset), profile.moveFeed);
                 touch(steps, profile, 'Y', dirY, profile.search, 'cy');
-                move(steps, 'Y', -dirY * profile.retract);
+                retractFrom(steps, 'Y', 'cy', dirY, profile.retract);
             }
             const r = contactRadius(profile, params);
             const face = (name, dir) => (r ? `$${name}${dir > 0 ? '+' : '-'}${fmt(r)}` : `$${name}`);

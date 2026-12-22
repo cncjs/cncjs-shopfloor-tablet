@@ -577,10 +577,11 @@
                 <label class="profile-field"><span class="label">Slow feed (mm/min)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Search distance (mm)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Release distance (mm)</span><input id="profile-release" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Pause before the slow pass (s)</span><input id="profile-pause" class="field mono" inputmode="decimal"></label>
                 <p class="label wide" style="margin: 0">Release: just enough to free the probe after the first touch; the slow pass then looks 1 mm further. A 3D probe usually needs about three quarters of its tip diameter. Larger values cost time: the slow pass covers them at the slow feed.</p>
                 <label class="profile-field"><span class="label">Retract (mm)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field" data-ops="corner"><span class="label">Move feed near the stock (mm/min)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
-                <p class="label wide" style="margin: 0">Retract: how far the probe moves away when it is done; Z lifts this much after probing a surface, so a plate can be taken away.</p>
+                <p class="label wide" style="margin: 0">Pause: lets the probe settle and release after backing off; 0 for none. Retract: how far from the touched point the probe ends up when it is done; Z ends this much above the touch, so a plate can be taken away.</p>
 
                 <h3 class="profile-group wide">Safety</h3>
                 <div class="setting-row wide">

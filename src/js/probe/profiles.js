@@ -52,6 +52,7 @@ const DEFAULTS = Object.freeze({
     slowFeed: 25,         // the second, measuring pass
     search: 15,           // how far the first pass looks for contact
     release: 1,           // back-off between the passes: just enough to free the probe
+    pause: 0.5,           // seconds to wait after the back-off, before the measuring pass
     retract: 5,           // how far to move away after the measurement
     moveFeed: 500,        // feed for moves at probing depth (corner), so a touch is slow
     checkContinuity: false,
@@ -110,6 +111,7 @@ export function normalizeProfile(value = {}) {
         slowFeed: number('slowFeed', 0.001),
         search: number('search', 0.001),
         release: Number.isFinite(release) && release > 0 ? release : defaultRelease(kind, tipDiameter),
+        pause: number('pause', 0),
         retract: number('retract', 0),
         moveFeed: number('moveFeed', 0.001),
         checkContinuity: flag('checkContinuity'),

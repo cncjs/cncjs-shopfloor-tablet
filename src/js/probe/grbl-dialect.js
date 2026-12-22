@@ -96,6 +96,9 @@ export function toGcode(plan, { modal = {}, reportInches = false, title = '' } =
         case 'goto':
             lines.push(`G90 G53 G0 ${step.axis}[${cncjsExpression(step.expr)}]`);
             break;
+        case 'dwell':
+            lines.push(`G4 P${fmt(step.seconds)}`);
+            break;
         case 'origin': {
             const words = Object.entries(step.values)
                 .map(([axis, expr]) => `${axis}[${cncjsExpression(expr)}]`)
