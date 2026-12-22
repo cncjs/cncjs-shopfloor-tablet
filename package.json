@@ -1,6 +1,6 @@
 {
   "name": "cncjs-shopfloor-tablet",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0-alpha.2",
   "description": "A simple, touch-friendly UI for cncjs on phones and tablets, for setting up and running jobs on the shop floor.",
   "homepage": "https://github.com/cncjs/cncjs-shopfloor-tablet",
   "bugs": "https://github.com/cncjs/cncjs-shopfloor-tablet/issues",
