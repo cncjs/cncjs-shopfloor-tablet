@@ -69,7 +69,7 @@ The installed app shows an offline page while the cncjs server can't be reached.
 
 ## Probing
 
-1. **Set up your probes once**, in Settings > Probes: a touch plate or block, a 3D touch probe, or a conductive needle, with its size (plate thickness, tip diameter), feeds and distances. The probes are kept on the cncjs server (in `.cncrc`, under `state.probe`), so every device sees the same ones.
+1. **Set up your probes once**, in Settings > Probes: a touch plate or block, a 3D touch probe, or a conductive needle, with its size (plate thickness, tip diameter), feeds and distances. Sizes, feeds and results show in the machine's units (G20 or G21), like the positions on the Jog tab. The probes are kept on the cncjs server (in `.cncrc`, under `state.probe`), so every device sees the same ones.
 2. **On the Probe tab**, choose the probe and the operation: Z surface, Edge, Corner or Bore center, and its details (which edge or corner, the size of the hole or pocket, the tool diameter for a plate). The picture shows where to put the probe before you start, the moves and touches, and where the origin goes.
 3. **Check the probe light** next to Edit probe: it turns on while the probe or plate is touched. Probes set up with "Test the connection first" need a touch before each run.
 4. **Probe.** Probing starts only when the machine is idle, the spindle is off and the probe input is not active already. Each step gets a check when the machine has done it; Stop holds the motion. The result shows the measured values and, if chosen, sets the work offset.
@@ -78,7 +78,7 @@ Each touch is made twice: a first pass finds the surface, the probe backs off by
 
 ## Known limitations of the alpha
 
-- **Probing on Grbl only**, for now. Probe sizes, distances and results are in millimeters, also when the machine runs in inches. A tool setter and tool length measurement come later.
+- **Probing on Grbl only**, for now. A tool setter and tool length measurement come later.
 - **Travel check on Grbl only.** The outline of the machine's travel in the toolpath view, and the check whether a program fits, use Grbl's `$130`–`$132` and assume the default homing setup (machine coordinates from `-max` to `0`). Marlin, Smoothieware and TinyG get no outline and no check, because cncjs doesn't read their travel limits.
 - **Files: no folders yet.** You can browse subfolders of the watch folder, but upload, rename and delete work only in the top folder, and folders can't be created or deleted. This needs a change in cncjs.
 - **No G-code listing**, no "start at line" and no pinch zoom in the toolpath view yet.

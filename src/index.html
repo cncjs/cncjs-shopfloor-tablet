@@ -561,10 +561,10 @@
                 <p id="profile-kind-hint" class="label wide" style="margin: 0"></p>
 
                 <h3 class="profile-group wide">Size</h3>
-                <label class="profile-field" data-kinds="plate"><span class="label">Plate thickness (mm)</span><input id="profile-thickness" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field" data-kinds="plate"><span class="label">Side wall (mm)</span><input id="profile-wall" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="plate"><span class="label">Plate thickness (<span data-unit="length">mm</span>)</span><input id="profile-thickness" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="plate"><span class="label">Side wall (<span data-unit="length">mm</span>)</span><input id="profile-wall" class="field mono" inputmode="decimal"></label>
                 <p class="label wide" data-kinds="plate" style="margin: 0">Thickness: from the stock surface to where the tool touches. Side wall: from the touched face to the stock, when the plate stands against an edge; 0 if the tool touches the stock side itself. The tool diameter is asked when probing.</p>
-                <label class="profile-field" data-kinds="probe3d needle"><span class="label">Tip diameter (mm)</span><input id="profile-tip" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="probe3d needle"><span class="label">Tip diameter (<span data-unit="length">mm</span>)</span><input id="profile-tip" class="field mono" inputmode="decimal"></label>
                 <p class="label wide" data-kinds="probe3d needle" style="margin: 0">The effective diameter: what it measures, which can be a little less than the ball because of the time the probe takes to trigger.</p>
 
                 <h3 class="profile-group wide">Used for</h3>
@@ -572,18 +572,18 @@
 
                 <h3 class="profile-group wide">Probing</h3>
                 <p class="label wide" style="margin: 0">Every probe touches twice: a first pass finds the surface, then it backs off by the release distance and touches again slowly. Only the slow touch is measured.</p>
-                <label class="profile-field"><span class="label">Feed (mm/min)</span><input id="profile-fast-feed" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Slow feed (mm/min)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Search distance (mm)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Release distance (mm)</span><input id="profile-release" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Feed (<span data-unit="feed">mm/min</span>)</span><input id="profile-fast-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Slow feed (<span data-unit="feed">mm/min</span>)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Search distance (<span data-unit="length">mm</span>)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Release distance (<span data-unit="length">mm</span>)</span><input id="profile-release" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Pause (s)</span><input id="profile-pause" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Retract (mm)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field" data-ops="corner"><span class="label">Move feed (mm/min)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Retract (<span data-unit="length">mm</span>)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-ops="corner"><span class="label">Move feed (<span data-unit="feed">mm/min</span>)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
                 <dl class="profile-legend wide">
                     <dt>Feed</dt><dd>The first pass, which finds the surface.</dd>
                     <dt>Slow feed</dt><dd>The second pass, which measures. Slower is more exact.</dd>
                     <dt>Search distance</dt><dd>How far the first pass looks for the surface, for Z, edges and outside corners. Bores and pockets search by the size you give when probing.</dd>
-                    <dt>Release distance</dt><dd>How far to back off after the first touch: just enough to free the probe. The slow pass then looks 1 mm further. A 3D probe usually needs about three quarters of its tip diameter; larger values cost time at the slow feed.</dd>
+                    <dt>Release distance</dt><dd>How far to back off after the first touch: just enough to free the probe. The slow pass then looks 1 mm (0.04 in) further. A 3D probe usually needs about three quarters of its tip diameter; larger values cost time at the slow feed.</dd>
                     <dt>Pause</dt><dd>Waits after backing off, so the probe settles and releases before it starts again; 0 for none.</dd>
                     <dt>Retract</dt><dd>How far from the touched point the probe ends up when done. Z ends this much above the touch, so a plate can be taken away.</dd>
                     <dt data-ops="corner">Move feed</dt><dd data-ops="corner">Outside corners only: the feed for moving around the corner beside the stock, at probing depth. Slow enough that bumping the stock doesn't harm the probe.</dd>
