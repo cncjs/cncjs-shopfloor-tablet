@@ -14,6 +14,7 @@ import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../
 import { restoreModalLine, toGcodeWithSteps } from '../probe/grbl-dialect.js';
 import { STOP_HOLD_TIMEOUT, checkReadiness, contactInMm, countProbes, createRunTracker, isProbeInputActive, isSentLine, stopStep } from '../probe/run.js';
 import { canDo } from '../probe/profiles.js';
+import { normalizeJob } from '../probe/job.js';
 import { displayUnit, fromDisplay, lengthNumber } from '../probe/units.js';
 import { DIAGRAM_SIZE, probeDiagram } from '../probe/diagram.js';
 import { WORK_OFFSETS } from '../jog.js';
@@ -92,9 +93,10 @@ function drawDiagram(diagram, { done, active }, description) {
  * @param options.profilesUi - Settings > Probes, from mountProbeProfiles(), to add or change a probe
  * @param options.confirm - the confirmation sheet from createConfirm()
  * @param options.router - the router, to read the probes again when the tab opens
+ * @param options.settings - the settings store, to keep the choices on this device (probeJob)
  * @param options.root - the document
  */
-export function mountProbePanel({ model, connection, store, profilesUi, confirm, router, root = document }) {
+export function mountProbePanel({ model, connection, store, profilesUi, confirm, router, settings, root = document }) {
     const light = $('#probe-light', root);
     const editButton = $('#probe-edit', root);
     const lightText = $('#probe-light-text', root);
@@ -117,22 +119,10 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     const statusLine = $('#probe-status', root);
     const measuresList = $('#probe-measures', root);
 
-    // The choices on this device; the probes themselves are on the server.
-    const job = {
-        profileId: '',
-        operation: 'z',
-        edge: 'left',
-        corner: 'front-left',
-        inside: false,
-        // Sizes in mm, shown and typed in the machine's units.
-        offset: 10,
-        axes: 'XY',
-        diameter: 20,
-        pocketSize: 40,
-        toolDiameter: 6,
-        wcs: '',
-        setOrigin: { z: true, edge: true, corner: true, bore: false },
-    };
+    // The choices on this device, kept over a reload; the probes themselves
+    // are on the server. Sizes in mm, shown and typed in the machine's units.
+    const job = normalizeJob(settings?.get().probeJob);
+    let savedJob = JSON.stringify(job);
     let tapSeen = false;   // probe input seen active since the last run (the connection test)
     let run = null;        // { plan, expected, contacts, lastMessageId, reportInches, modal, failed, stopNote, done }
     let stopTimer = null;  // polls Grbl's state while Stop waits for the hold
@@ -375,9 +365,22 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     /**
+     * @brief Saves the choices on this device when they changed.
+     */
+    function rememberJob() {
+        const text = JSON.stringify(job);
+        if (text !== savedJob) {
+            savedJob = text;
+            settings?.update({ probeJob: JSON.parse(text) });
+        }
+    }
+
+    /**
      * @brief Shows the steps, the G-code and what stands in the way of starting.
+     *        Also saves the choices, since every change of a choice ends here.
      */
     function renderPlan() {
+        rememberJob();
         const { profile, plan, lines, stepOf } = currentPlan();
         startHintLine.textContent = startHint();
         renderDiagram(profile);
