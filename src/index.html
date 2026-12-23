@@ -180,7 +180,10 @@
                 <button id="run-unload" type="button" class="btn">Unload</button>
             </div>
             <div id="run-toolpath" class="card toolpath-card" hidden>
-                <div class="toolpath-canvas"><canvas id="toolpath-canvas" role="img" aria-label="Toolpath preview"></canvas></div>
+                <div id="run-view-seg" class="seg run-views" role="group" aria-label="Show"></div>
+                <div id="toolpath-area" class="toolpath-canvas"><canvas id="toolpath-canvas" role="img" aria-label="Toolpath preview"></canvas></div>
+                <div id="gcode-box" class="gcode-box" hidden><div id="gcode-list" class="gcode-list mono" aria-label="G-code"></div></div>
+                <button id="gcode-follow" type="button" class="btn small gcode-follow" hidden>Follow</button>
                 <div id="toolpath-view-seg" class="seg toolpath-views" role="group" aria-label="Toolpath view"></div>
                 <p id="run-stats" class="label toolpath-stats"></p>
             </div>

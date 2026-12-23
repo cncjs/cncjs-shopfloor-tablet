@@ -8,6 +8,8 @@ import { $, $$, el } from '../dom.js';
 import { formatSize } from '../files.js';
 import { createDragSlider } from './drag-slider.js';
 import { createToolpathView } from './toolpath-view.js';
+import { createGcodeListView } from './gcode-list-view.js';
+import { createErrorTracker } from '../gcode-list.js';
 import { parseProgram, checkFit, grblTravel } from '../toolpath.js';
 import { displayUnits, MM_PER_INCH } from '../jog.js';
 import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuration, jobProgress, describeHold, modalLine, actualLine } from '../run.js';
@@ -73,7 +75,7 @@ export function describeProgramSize(parsed, fit, units) {
  * @param options.model - the machine model
  * @param options.connection - the cncjs connection
  * @param options.confirm - the confirmation sheet, for resuming after a tool change or an error
- * @param options.settings - the settings store (toolpathView)
+ * @param options.settings - the settings store (toolpathView, runView)
  * @param options.root - the document
  * @return { getProgramBounds }
  */
@@ -86,6 +88,16 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     const toolpath = createToolpathView($('#toolpath-canvas', root), { win: root.defaultView });
     let parsedText = null;
     let parsed = null;
+    // The card shows the toolpath or the G-code listing; errors found while
+    // the toolpath is shown put a dot on the G-code button.
+    const runViewSeg = $('#run-view-seg', root);
+    const toolpathArea = $('#toolpath-area', root);
+    const listBox = $('#gcode-box', root);
+    const listView = createGcodeListView($('#gcode-list', root), $('#gcode-follow', root));
+    const errorTracker = createErrorTracker();
+    let lastMessageId = model.get().messages.at(-1)?.id ?? 0;
+    let jobStart = model.get().sender.startTime ?? 0;
+    let unseenError = false;
     const job = $('#run-job', root);
     const name = $('#run-name', root);
     const meta = $('#run-meta', root);
@@ -184,7 +196,21 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
             parsed = text ? parseProgram(text) : null;
             toolpath.setProgram(parsed);
             renderToolpathInfo();
+            errorTracker.reset();
+            listView.setProgram(text);
+            unseenError = false;
+            renderView();
         }
+        // A new run of the program starts with no errors marked.
+        if ((sender.startTime ?? 0) !== jobStart) {
+            jobStart = sender.startTime ?? 0;
+            if (jobStart > 0) {
+                errorTracker.reset();
+                unseenError = false;
+                renderView();
+            }
+        }
+        listView.update(sender, errorTracker.errors);
         toolpath.setProgress(workflow.state === 'idle' && !(sender.finishTime > 0) ? 0 : sender.received);
 
         name.textContent = gcode.name;
@@ -280,9 +306,46 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     }
 
     /**
-     * @brief Shows the Top / Angle switch.
+     * @brief Reads the controller's replies for errors on program lines.
+     * @param messages - the console messages
+     */
+    function followMessages(messages) {
+        for (const message of messages) {
+            if (message.id <= lastMessageId) {
+                continue;
+            }
+            lastMessageId = message.id;
+            if (message.dir === 'in' && errorTracker.read(message.text)) {
+                const index = [...errorTracker.errors.keys()].at(-1);
+                listView.update(model.get().sender, errorTracker.errors);
+                listView.showLine(index);
+                if (settings.get().runView !== 'gcode') {
+                    unseenError = true;
+                    renderView();
+                }
+            }
+        }
+    }
+
+    /**
+     * @brief Shows the Toolpath / G-code switch and the Top / Angle switch.
      */
     function renderView() {
+        const showList = settings.get().runView === 'gcode';
+        if (showList) {
+            unseenError = false;
+        }
+        runViewSeg.replaceChildren(...[['toolpath', 'Toolpath'], ['gcode', 'G-code']].map(([value, label]) => el('button', {
+            type: 'button',
+            'aria-pressed': (value === 'gcode') === showList ? 'true' : 'false',
+            title: value === 'gcode' ? (unseenError ? 'The program listing; a line failed' : 'The program listing') : 'The toolpath preview',
+            onclick: () => settings.update({ runView: value })
+        }, label, ...(value === 'gcode' && unseenError ? [el('span', { class: 'error-dot', 'aria-label': ', a line failed' })] : []))));
+        toolpathArea.hidden = showList;
+        viewSeg.hidden = showList;
+        listBox.hidden = !showList;
+        listView.setShown(showList);
+
         const current = settings.get().toolpathView;
         toolpath.setView(current);
         viewSeg.replaceChildren(...[['top', 'Top'], ['angle', '3D']].map(([value, label]) => el('button', {
@@ -303,6 +366,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
 
     model.subscribe(['gcode', 'sender', 'workflow', 'connection'], renderJob);
     model.subscribe(['settings'], renderToolpathInfo);
+    model.subscribe(['messages'], followMessages);
     settings.subscribe(renderView);
     renderView();
     model.subscribe(['machine', 'connection'], renderMachine);

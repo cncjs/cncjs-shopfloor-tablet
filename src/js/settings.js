@@ -49,6 +49,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     offlineFallback: 'cncjs',
     // Toolpath preview: 'top' or 'angle'.
     toolpathView: 'top',
+    // Run tab card: 'toolpath' (the preview) or 'gcode' (the listing).
+    runView: 'toolpath',
     // MDI: recent commands (newest first), hide "ok" replies, use the device keyboard, confirm macros.
     mdiHistory: [],
     mdiRecentShown: 8,

@@ -2065,3 +2065,122 @@ dialog.sheet::backdrop {
     content: '▸  ';
     color: var(--accent);
 }
+
+/* ---------- Toolpath / G-code switch and the G-code listing ---------- */
+
+.run-views {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1;
+}
+
+.run-views > button {
+    min-height: 32px;
+}
+
+.error-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--danger);
+    vertical-align: middle;
+}
+
+/*
+ * Below the switch. Like the canvas, the box takes the card's free height
+ * and the list scrolls inside it, so its length never stretches the card;
+ * rows are drawn only where they are in view (gcode-list-view.js).
+ */
+.gcode-box {
+    position: relative;
+    flex: 1;
+    min-height: 160px;
+    margin-top: 48px;
+    border-top: 1px solid var(--border);
+}
+
+.gcode-list {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    font-size: 13px;
+    overscroll-behavior: contain;
+}
+
+.gl-spacer {
+    position: relative;
+}
+
+.gl-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    gap: 8px;
+    height: 24px;          /* ROW_HEIGHT in gcode-list-view.js */
+    padding: 0 10px;
+    line-height: 24px;
+    white-space: nowrap;
+}
+
+.gl-mark {
+    flex: none;
+    width: 1em;
+    text-align: center;
+}
+
+.gl-num {
+    flex: none;
+    min-width: 5ch;
+    color: var(--muted);
+    text-align: right;
+}
+
+.gl-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gl-err {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+.gl-row.done { color: var(--ok); }
+.gl-row.sent { color: var(--accent); }
+.gl-row.running {
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+}
+.gl-row.error,
+.gl-row.error .gl-num {
+    color: var(--danger);
+    background: var(--danger-soft);
+}
+
+.gcode-follow {
+    position: absolute;
+    right: 12px;
+    bottom: 48px;
+    z-index: 1;
+    box-shadow: var(--shadow);
+}
+
+.gcode-box[hidden] ~ .gcode-follow {
+    display: none;
+}
+
+[data-layout="phone"] .gcode-box {
+    min-height: 120px;
+}
+
+[data-layout="phone"] .gcode-list {
+    font-size: 12px;
+}
