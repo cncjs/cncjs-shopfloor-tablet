@@ -9,6 +9,7 @@
 import { $, $$, el } from '../dom.js';
 import { PROBE_KINDS, SWITCH_TYPES, defaultProfile, defaultRelease, kindOperations, normalizeProfile } from '../probe/profiles.js';
 import { OPERATION_LABELS } from '../probe/operations.js';
+import { displayUnit, feedNumber, fromDisplay, lengthNumber, toDisplay, unitText } from '../probe/units.js';
 
 const KIND_HINTS = {
     plate: 'Touches the tool in the spindle: for Z, and for an edge with the plate against the side of the stock.',
@@ -16,17 +17,41 @@ const KIND_HINTS = {
     needle: 'A thin insulated needle for tight spots; works only on metal (conductive) workpieces.',
 };
 
-const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
+/** What each number field holds: a length, a feed (per minute) or seconds. */
+const FIELD_UNITS = Object.freeze({
+    thickness: 'length', wall: 'length', tipDiameter: 'length', search: 'length',
+    release: 'length', retract: 'length', fastFeed: 'feed', slowFeed: 'feed', moveFeed: 'feed', pause: 'seconds',
+});
+
+/**
+ * @brief Shows a field's stored value (mm, mm/min or s) rounded in the display unit.
+ * @param key - the field
+ * @param value - the stored value
+ * @param unit - 'mm' or 'in'
+ * @return the text for the field
+ */
+function fieldText(key, value, unit) {
+    switch (FIELD_UNITS[key]) {
+    case 'length':
+        return lengthNumber(value, unit);
+    case 'feed':
+        return feedNumber(value, unit);
+    default:
+        return (Math.round(value * 1000) / 1000).toString();
+    }
+}
 
 /**
  * @brief Describes a profile in one line for the list.
  * @param profile - a normalized profile
+ * @param unit - 'mm' or 'in', the unit to show sizes in
  * @return e.g. 'Touch plate or block · 20 mm thick · Z surface, Edge'
  */
-export function describeProfile(profile) {
+export function describeProfile(profile, unit = 'mm') {
+    const t = unitText(unit);
     const size = profile.kind === 'plate'
-        ? `${fmt(profile.thickness)} mm thick`
-        : `tip ${fmt(profile.tipDiameter)} mm`;
+        ? `${t.len(profile.thickness)} thick`
+        : `tip ${t.len(profile.tipDiameter)}`;
     const ops = profile.operations.map((op) => OPERATION_LABELS[op]).join(', ') || 'no operations';
     return `${PROBE_KINDS[profile.kind]} · ${size} · ${ops}`;
 }
@@ -36,9 +61,11 @@ export function describeProfile(profile) {
  * @param draft - the profile being edited, with the switches and choices
  * @param text - the typed values by field: thickness, wall, tipDiameter,
  *        fastFeed, slowFeed, search, release, pause, retract, moveFeed
+ * @param unit - 'mm' or 'in': lengths and feeds are typed in this unit and
+ *        stored in mm (pause stays in seconds)
  * @return { profile, problems }; profile is null when there are problems
  */
-export function readProfileForm(draft, text) {
+export function readProfileForm(draft, text, unit = 'mm') {
     const problems = [];
     const values = {};
     const read = (key, label, { positive = false, needed = true } = {}) => {
@@ -52,7 +79,7 @@ export function readProfileForm(draft, text) {
             problems.push(`${label} must be a number${positive ? ' above 0' : ' of 0 or more'}.`);
             return;
         }
-        values[key] = n;
+        values[key] = FIELD_UNITS[key] === 'seconds' ? n : fromDisplay(n, unit);
     };
     const plate = draft.kind === 'plate';
     read('thickness', 'Plate thickness', { needed: plate });
@@ -79,10 +106,11 @@ export function readProfileForm(draft, text) {
  * @param options.store - the probe store from createProbeStore()
  * @param options.confirm - the confirmation sheet from createConfirm()
  * @param options.router - the router, to read the profiles again when Settings opens
+ * @param options.model - the machine model, for the units to show sizes in
  * @param options.root - the document
  * @return { edit(id), add() } to open the sheet from elsewhere (the Probe tab)
  */
-export function mountProbeProfiles({ store, confirm, router, root = document }) {
+export function mountProbeProfiles({ store, confirm, router, model, root = document }) {
     const list = $('#probe-profiles-list', root);
     const message = $('#probe-profiles-message', root);
     const addButton = $('#probe-profile-add', root);
@@ -116,6 +144,17 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
 
     let draft = null;     // the profile being edited
     let isNew = false;
+    let unit = 'mm';      // the unit the sheet shows, fixed while it is open
+    let shown = {};       // the text each field was filled with
+    let releaseTyped = false;   // the release distance no longer follows the tip
+
+    /**
+     * @brief Returns the machine's units for showing sizes.
+     * @return 'mm' or 'in'
+     */
+    function machineUnit() {
+        return displayUnit(model?.get().machine.modal.units);
+    }
 
     /**
      * @brief Shows the list of profiles.
@@ -129,7 +168,7 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
         list.replaceChildren(...profiles.map((profile) => el('div', { class: 'probe-profile-row' },
             el('span', { class: 'grow' },
                 el('span', { class: 'name' }, profile.name),
-                el('span', { class: 'label' }, describeProfile(profile))),
+                el('span', { class: 'label' }, describeProfile(profile, machineUnit()))),
             el('button', { type: 'button', class: 'btn small', onclick: () => openEditor(profile) }, 'Edit'))));
     }
 
@@ -219,12 +258,29 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
     }
 
     /**
-     * @brief Puts the draft's values into the number fields.
+     * @brief Puts the draft's values into the number fields, in the sheet's unit.
      */
     function fillInputs() {
         for (const [key, input] of Object.entries(inputs)) {
-            input.value = fmt(draft[key]);
+            input.value = fieldText(key, draft[key], unit);
+            shown[key] = input.value;
         }
+        releaseTyped = draft.release !== defaultRelease(draft.kind, draft.tipDiameter);
+    }
+
+    /**
+     * @brief Returns what a field holds, for readProfileForm(): what was
+     *        typed, or the exact stored value for a field left as shown,
+     *        so rounding for the display doesn't change it.
+     * @param key - the field
+     * @return the text in the sheet's unit
+     */
+    function fieldValue(key) {
+        const input = inputs[key];
+        if (input.value !== shown[key]) {
+            return input.value;
+        }
+        return FIELD_UNITS[key] === 'seconds' ? String(draft[key]) : String(toDisplay(draft[key], unit));
     }
 
     /**
@@ -234,6 +290,10 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
     function openEditor(profile) {
         isNew = !profile;
         draft = { ...(profile || defaultProfile('plate')) };
+        unit = machineUnit();
+        for (const node of $$('[data-unit]', dialog)) {
+            node.textContent = node.dataset.unit === 'feed' ? `${unit}/min` : unit;
+        }
         title.textContent = isNew ? 'Add a probe' : 'Change probe';
         nameInput.value = isNew ? '' : draft.name;
         fillInputs();
@@ -249,8 +309,8 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
      */
     async function save() {
         draft.name = nameInput.value;
-        const text = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
-        const { profile, problems } = readProfileForm(draft, text);
+        const text = Object.fromEntries(Object.keys(inputs).map((key) => [key, fieldValue(key)]));
+        const { profile, problems } = readProfileForm(draft, text, unit);
         if (!profile) {
             errorBox.textContent = problems.join(' ');
             errorBox.hidden = false;
@@ -275,12 +335,15 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
         });
     }
     // Until the release distance is typed, it follows the tip diameter (3D probe).
+    inputs.release.addEventListener('input', () => {
+        releaseTyped = true;
+    });
     inputs.tipDiameter.addEventListener('input', () => {
-        const before = defaultRelease(draft.kind, draft.tipDiameter);
         const tip = Number(inputs.tipDiameter.value.replace(',', '.'));
-        if (Number.isFinite(tip) && Number(inputs.release.value.replace(',', '.')) === before) {
-            draft.tipDiameter = tip;
-            inputs.release.value = fmt(defaultRelease(draft.kind, tip));
+        if (!releaseTyped && Number.isFinite(tip)) {
+            draft.release = defaultRelease(draft.kind, fromDisplay(tip, unit));
+            inputs.release.value = fieldText('release', draft.release, unit);
+            shown.release = inputs.release.value;
         }
     });
     saveButton.addEventListener('click', save);
@@ -311,6 +374,13 @@ export function mountProbeProfiles({ store, confirm, router, root = document }) 
 
     store.subscribe(renderList);
     renderList(store.get().profiles);
+    let listUnit = machineUnit();
+    model?.subscribe(['machine'], () => {
+        if (machineUnit() !== listUnit) {
+            listUnit = machineUnit();
+            renderList(store.get().profiles);
+        }
+    });
     router.subscribe(({ panels }) => {
         if (panels.includes('settings')) {
             refresh();

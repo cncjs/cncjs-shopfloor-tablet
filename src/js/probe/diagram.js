@@ -20,6 +20,7 @@
  */
 
 import { EDGES } from './operations.js';
+import { displayUnit, unitText } from './units.js';
 
 export const DIAGRAM_SIZE = Object.freeze({ width: 240, height: 180 });
 
@@ -92,15 +93,16 @@ const text = (x, y, value, cls = 'label', anchor = 'middle') => ({ kind: 'text',
  * @brief Draws a Z surface, seen from the front.
  * @param profile - the probe
  * @param setOrigin - whether Z0 is set
+ * @param t - the text helpers from unitText()
  * @return the shapes
  */
-function zSurface(profile, setOrigin) {
+function zSurface(profile, setOrigin, t) {
     const surface = 120;
     const shapes = [{ kind: 'rect', cls: 'stock', x: 30, y: surface, w: 180, h: 44 }, text(120, 152, 'Stock')];
     let touchY = surface;
     if (profile.kind === 'plate') {
         shapes.push({ kind: 'rect', cls: 'plate', x: 96, y: surface - 14, w: 48, h: 14 });
-        shapes.push(text(150, surface - 3, `plate ${profile.thickness} mm`, 'label', 'start'));
+        shapes.push(text(150, surface - 3, `plate ${t.len(profile.thickness)}`, 'label', 'start'));
         touchY = surface - 14;
     }
     // The tool or probe above, with its tip.
@@ -185,9 +187,10 @@ function edgeView(profile, edge, setOrigin) {
  * @param inside - true for a pocket's corner
  * @param pocketSize - the pocket's width, about, mm (inside only)
  * @param setOrigin - whether the origin is set at the corner
+ * @param t - the text helpers from unitText()
  * @return the shapes
  */
-function cornerView(corner, inside, setOrigin, pocketSize) {
+function cornerView(corner, inside, setOrigin, pocketSize, t) {
     const flipX = corner.endsWith('right');
     const flipY = corner.startsWith('back');
     let shapes;
@@ -199,7 +202,7 @@ function cornerView(corner, inside, setOrigin, pocketSize) {
             stock(),
             { kind: 'rect', cls: 'pocket', ...pocket },
             text(MID_X, STOCK.y + 12, 'Stock'),
-            text(MID_X, pocket.y + 22, pocketSize > 0 ? `Pocket ~${pocketSize} mm` : 'Pocket'),
+            text(MID_X, pocket.y + 22, pocketSize > 0 ? `Pocket ~${t.len(pocketSize)}` : 'Pocket'),
             { kind: 'line', cls: 'face', points: [[cx, cy - 36], [cx, cy], [cx + 36, cy]] },
             probeAt(cx + 26, cy - 26),
             arrow([cx + 18, cy - 26], [cx + 3, cy - 26], 0),
@@ -235,9 +238,10 @@ function cornerView(corner, inside, setOrigin, pocketSize) {
  * @param axes - 'X', 'Y' or 'XY'
  * @param diameter - the hole's diameter, about, mm
  * @param setOrigin - whether the origin is set at the center
+ * @param t - the text helpers from unitText()
  * @return the shapes
  */
-function boreView(axes, setOrigin, diameter) {
+function boreView(axes, setOrigin, diameter, t) {
     const r = 34;
     const p = [MID_X - 6, MID_Y + 5];
     const shapes = [stock(), text(MID_X, STOCK.y + 14, 'Stock'), { kind: 'circle', cls: 'hole', cx: MID_X, cy: MID_Y, r }];
@@ -259,7 +263,7 @@ function boreView(axes, setOrigin, diameter) {
     shapes.push(probeAt(...p));
     shapes.push(text(MID_X + r + 6, MID_Y + 4, setOrigin ? 'center = 0' : 'center', 'origin', 'start'));
     if (diameter > 0) {
-        shapes.push(text(MID_X, STOCK.y + STOCK.h - 6, `⌀ ~${diameter} mm`));
+        shapes.push(text(MID_X, STOCK.y + STOCK.h - 6, `⌀ ~${t.len(diameter)}`));
     }
     return shapes;
 }
@@ -268,7 +272,8 @@ function boreView(axes, setOrigin, diameter) {
  * @brief Draws the picture of a probing run.
  * @param operation - 'z', 'edge', 'corner' or 'bore'
  * @param profile - the probe
- * @param params - the run's parameters (edge, corner, inside, axes, setOrigin)
+ * @param params - the run's parameters (edge, corner, inside, axes, setOrigin;
+ *        sizes in mm; units 'G20' or 'G21' for the labels)
  * @return { view: 'top' | 'front', shapes }, or null without a probe
  */
 export function probeDiagram(operation, profile, params = {}) {
@@ -276,15 +281,16 @@ export function probeDiagram(operation, profile, params = {}) {
         return null;
     }
     const setOrigin = params.setOrigin !== false;
+    const t = unitText(displayUnit(params.units));
     switch (operation) {
     case 'z':
-        return { view: 'front', shapes: zSurface(profile, setOrigin) };
+        return { view: 'front', shapes: zSurface(profile, setOrigin, t) };
     case 'edge':
         return EDGES[params.edge] ? { view: 'top', shapes: edgeView(profile, params.edge, setOrigin) } : null;
     case 'corner':
-        return { view: 'top', shapes: cornerView(params.corner || 'front-left', Boolean(params.inside), setOrigin, Number(params.pocketSize)) };
+        return { view: 'top', shapes: cornerView(params.corner || 'front-left', Boolean(params.inside), setOrigin, Number(params.pocketSize), t) };
     case 'bore':
-        return { view: 'top', shapes: boreView(params.axes || 'XY', Boolean(params.setOrigin), Number(params.diameter)) };
+        return { view: 'top', shapes: boreView(params.axes || 'XY', Boolean(params.setOrigin), Number(params.diameter), t) };
     default:
         return null;
     }

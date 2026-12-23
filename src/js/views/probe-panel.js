@@ -14,10 +14,10 @@ import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../
 import { restoreModalLine, toGcodeWithSteps } from '../probe/grbl-dialect.js';
 import { STOP_HOLD_TIMEOUT, checkReadiness, contactInMm, countProbes, createRunTracker, isProbeInputActive, isSentLine, stopStep } from '../probe/run.js';
 import { canDo } from '../probe/profiles.js';
+import { displayUnit, fromDisplay, lengthNumber } from '../probe/units.js';
 import { DIAGRAM_SIZE, probeDiagram } from '../probe/diagram.js';
 import { WORK_OFFSETS } from '../jog.js';
 
-const fmt = (n) => (Number.isFinite(n) ? (Math.round(n * 1000) / 1000).toFixed(3) : '—');
 
 const BORE_AXES = [['X', 'X'], ['Y', 'Y'], ['XY', 'X and Y']];
 
@@ -124,11 +124,12 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         edge: 'left',
         corner: 'front-left',
         inside: false,
-        offset: '10',
+        // Sizes in mm, shown and typed in the machine's units.
+        offset: 10,
         axes: 'XY',
-        diameter: '20',
-        pocketSize: '40',
-        toolDiameter: '6',
+        diameter: 20,
+        pocketSize: 40,
+        toolDiameter: 6,
         wcs: '',
         setOrigin: { z: true, edge: true, corner: true, bore: false },
     };
@@ -154,6 +155,27 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     /**
+     * @brief Returns the unit to show and type sizes in: the machine's modal
+     *        units, or during a run the units from before it (the sequence
+     *        switches to G21 while it runs).
+     * @return 'mm' or 'in'
+     */
+    function currentUnit() {
+        const units = run && !run.done ? run.modal.units : model.get().machine.modal.units;
+        return displayUnit(units);
+    }
+
+    /**
+     * @brief Shows a length from a result in the display unit.
+     * @param mm - the length in mm, or NaN when not measured
+     * @return e.g. '12.345 mm', '0.486 in', or '—'
+     */
+    function showLength(mm) {
+        const unit = currentUnit();
+        return Number.isFinite(mm) ? `${lengthNumber(mm, unit)} ${unit}` : '—';
+    }
+
+    /**
      * @brief Builds the parameters for the operation from the choices.
      * @return the params for buildPlan()
      */
@@ -164,11 +186,12 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             edge: job.edge,
             corner: job.corner,
             inside: job.inside,
-            offset: Number(String(job.offset).replace(',', '.')),
+            offset: job.offset,
             axes: job.axes,
-            diameter: Number(String(job.diameter).replace(',', '.')),
-            pocketSize: Number(String(job.pocketSize).replace(',', '.')),
-            toolDiameter: Number(String(job.toolDiameter).replace(',', '.')),
+            diameter: job.diameter,
+            pocketSize: job.pocketSize,
+            toolDiameter: job.toolDiameter,
+            units: currentUnit() === 'in' ? 'G20' : 'G21',
         };
     }
 
@@ -219,20 +242,26 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     }
 
     /**
-     * @brief Makes a labelled number field that updates a job value.
+     * @brief Makes a labelled size field that updates a job value.
+     *
+     * The job keeps millimeters; the field shows and takes the machine's
+     * units. Something that isn't a number is kept as NaN, so the plan
+     * reports the problem.
      * @param key - the job key
-     * @param label - the label text
+     * @param label - the label text, without the unit
      * @return the field
      */
     function numberField(key, label) {
+        const unit = currentUnit();
         const input = el('input', { class: 'field mono', inputmode: 'decimal', style: 'width: 110px; text-align: right' });
-        input.value = job[key];
+        input.value = Number.isFinite(job[key]) ? lengthNumber(job[key], unit) : '';
         input.addEventListener('input', () => {
             clearResult();
-            job[key] = input.value;
+            const raw = input.value.trim().replace(',', '.');
+            job[key] = raw === '' ? NaN : fromDisplay(Number(raw), unit);
             renderPlan();
         });
-        return el('div', { class: 'setting-row' }, el('label', { class: 'setting-label' }, label), input);
+        return el('div', { class: 'setting-row' }, el('label', { class: 'setting-label' }, `${label} (${unit})`), input);
     }
 
     /**
@@ -259,17 +288,17 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
                 el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Probe from' },
                     ...segButtons([[false, 'Outside the stock'], [true, 'Inside a pocket']], job.inside, setAndRender('inside')))));
             rows.push(job.inside
-                ? numberField('pocketSize', 'Pocket width, about (mm)')
-                : numberField('offset', 'Move along the side (mm)'));
+                ? numberField('pocketSize', 'Pocket width, about')
+                : numberField('offset', 'Move along the side'));
         }
         if (job.operation === 'bore') {
             rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Axes'),
                 el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Axes' },
                     ...segButtons(BORE_AXES, job.axes, setAndRender('axes')))));
-            rows.push(numberField('diameter', 'Hole diameter, about (mm)'));
+            rows.push(numberField('diameter', 'Hole diameter, about'));
         }
         if (profile?.kind === 'plate' && job.operation === 'edge') {
-            rows.push(numberField('toolDiameter', 'Tool diameter (mm)'));
+            rows.push(numberField('toolDiameter', 'Tool diameter'));
         }
         paramsBox.replaceChildren(...rows);
     }
@@ -450,7 +479,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
                 : 'Done.';
         }
         const results = computeResults(run.plan, run.contacts);
-        const rows = results.measures.flatMap(({ label, value }) => [el('dt', {}, label), el('dd', { class: 'mono' }, `${fmt(value)} mm`)]);
+        const rows = results.measures.flatMap(({ label, value }) => [el('dt', {}, label), el('dd', { class: 'mono' }, showLength(value))]);
         measuresList.replaceChildren(...rows);
     }
 
@@ -605,9 +634,15 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     });
 
     store.subscribe(render);
+    let shownUnit = currentUnit();
     model.subscribe(['machine'], () => {
         renderLight();
-        if (!run || run.done) {
+        if (currentUnit() !== shownUnit) {
+            // G20/G21 changed: the size fields and texts switch units.
+            shownUnit = currentUnit();
+            render();
+            renderResult();
+        } else if (!run || run.done) {
             renderPlan();
         }
     });
