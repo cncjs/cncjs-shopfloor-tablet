@@ -23,6 +23,7 @@ import { createFullscreen } from './fullscreen.js';
 import { createProbeStore } from './probe/store.js';
 import { mountProbeProfiles } from './views/probe-profiles.js';
 import { mountProbePanel } from './views/probe-panel.js';
+import { mountSpindleSheet } from './views/spindle-sheet.js';
 
 export const VERSION = '3.0.0-alpha.2'; // keep in step with package.json (test/package.test.js)
 
@@ -95,6 +96,7 @@ async function boot() {
     const probeStore = createProbeStore({ api });
     const profilesUi = mountProbeProfiles({ store: probeStore, confirm, router, model });
     mountProbePanel({ model, connection, store: probeStore, profilesUi, confirm, router, settings });
+    mountSpindleSheet({ model, connection, settings, confirm });
     // The offline page: follows .cncrc connectionRecovery.offlineFallback unless this device says otherwise.
     // cncjs's setting is read now, while the server is up; it is needed when the server is gone.
     let cncjsOfflineFallback = null;

@@ -1,0 +1,102 @@
+/*
+ * Spindle and coolant outside a job: what the machine reports, when the
+ * buttons may be used, and the G-code they send.
+ *
+ * Nothing is sent while a job runs or is paused: cncjs queues a command
+ * sent during a pause, and it would run in the middle of the program when
+ * the job resumes (a spindle stop half-way through a cut). During a job the
+ * program controls the spindle, and the feed hold / Stop buttons are the
+ * way to stop it.
+ *
+ * Kept free of the DOM so it can be unit tested.
+ */
+
+import { ACTIVE_STATE } from './controller-state.js';
+
+/** Spindle speed the sheet starts with on a device that has none saved. */
+export const DEFAULT_SPINDLE_SPEED = 10000;
+
+/**
+ * @brief Reads the spindle and coolant state from the modal state.
+ * @param machine - the machine slice of the model
+ * @return { on, direction ('cw', 'ccw' or ''), speed, flood, mist }
+ */
+export function spindleState(machine) {
+    const modal = machine?.modal || {};
+    const coolant = [].concat(modal.coolant || []);
+    const direction = modal.spindle === 'M3' ? 'cw' : modal.spindle === 'M4' ? 'ccw' : '';
+    return {
+        on: direction !== '',
+        direction,
+        speed: Number(machine?.spindle) || 0,
+        flood: coolant.includes('M8'),
+        mist: coolant.includes('M7'),
+    };
+}
+
+/**
+ * @brief Tells whether the spindle and coolant buttons may be used now.
+ * @param state.workflow - 'idle', 'running' or 'paused'
+ * @param state.activeState - the machine state
+ * @param state.connected - whether the port is open
+ * @return { allowed, reason }: reason says why not, '' when allowed
+ */
+export function spindleAvailability({ workflow, activeState, connected }) {
+    if (!connected) {
+        return { allowed: false, reason: 'No machine connected.' };
+    }
+    if (workflow === 'running' || workflow === 'paused') {
+        return { allowed: false, reason: 'A job is running or paused: the program controls the spindle and coolant. A command sent now would run in the middle of the program when it resumes.' };
+    }
+    switch (activeState) {
+    case ACTIVE_STATE.ALARM:
+        return { allowed: false, reason: 'The machine is in alarm. Home or unlock it first.' };
+    case ACTIVE_STATE.IDLE:
+    case ACTIVE_STATE.UNKNOWN:
+    case undefined:
+        // Idle, or a controller that reports no state (Marlin).
+        return { allowed: true, reason: '' };
+    default:
+        return { allowed: false, reason: `The machine is busy (${activeState}). Wait until it is idle.` };
+    }
+}
+
+/**
+ * @brief Checks a typed spindle speed.
+ * @param text - what was typed
+ * @param maxSpeed - the controller's maximum (Grbl $30), or 0 when unknown
+ * @return { speed, problem }: speed is null when there is a problem
+ */
+export function readSpindleSpeed(text, maxSpeed = 0) {
+    const value = Number(String(text).trim().replace(',', '.'));
+    if (String(text).trim() === '' || !Number.isFinite(value) || value <= 0) {
+        return { speed: null, problem: 'Enter a speed above 0.' };
+    }
+    if (maxSpeed > 0 && value > maxSpeed) {
+        return { speed: null, problem: `The machine's maximum is ${maxSpeed} rpm ($30).` };
+    }
+    return { speed: Math.round(value), problem: '' };
+}
+
+/**
+ * @brief Builds the G-code for a spindle or coolant button.
+ * @param action - 'start' (clockwise), 'stop', 'flood', 'mist' or 'coolantOff'
+ * @param speed - the spindle speed for 'start', rpm
+ * @return the lines to send
+ */
+export function spindleCommands(action, speed = 0) {
+    switch (action) {
+    case 'start':
+        return [`M3 S${Math.round(speed)}`];
+    case 'stop':
+        return ['M5'];
+    case 'flood':
+        return ['M8'];
+    case 'mist':
+        return ['M7'];
+    case 'coolantOff':
+        return ['M9'];
+    default:
+        return [];
+    }
+}

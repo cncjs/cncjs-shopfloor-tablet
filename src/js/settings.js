@@ -51,6 +51,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     toolpathView: 'top',
     // Run tab card: 'toolpath' (the preview) or 'gcode' (the listing).
     runView: 'toolpath',
+    // Spindle sheet: the last speed started from it, rpm.
+    spindleSpeed: 10000,
     // MDI: recent commands (newest first), hide "ok" replies, use the device keyboard, confirm macros.
     mdiHistory: [],
     mdiRecentShown: 8,
