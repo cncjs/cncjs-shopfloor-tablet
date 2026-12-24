@@ -27,9 +27,10 @@ function count(value) {
  * @brief Describes progress in one line, e.g. 'Line 1,734 of 4,812 · 12:04 · ≈ 21:30 left'.
  * @param sender - the sender slice of the model
  * @param workflow - 'idle', 'running' or 'paused'
+ * @param elapsed - the time since the job started, ms; defaults to cncjs's last report
  * @return the text
  */
-export function progressText(sender, workflow) {
+export function progressText(sender, workflow, elapsed = sender.elapsedTime) {
     const { line, total } = jobProgress(sender);
     if (workflow === 'idle') {
         if (sender.finishTime > 0 && sender.startTime > 0) {
@@ -37,9 +38,39 @@ export function progressText(sender, workflow) {
         }
         return `${count(total)} lines · ready`;
     }
-    const elapsed = formatDuration(sender.elapsedTime);
     const remaining = formatDuration(sender.remainingTime);
-    return [`Line ${count(line)} of ${count(total)}`, elapsed, remaining ? `≈ ${remaining} left` : ''].filter(Boolean).join(' · ');
+    return [`Line ${count(line)} of ${count(total)}`, formatDuration(elapsed), remaining ? `≈ ${remaining} left` : ''].filter(Boolean).join(' · ');
+}
+
+/**
+ * @brief Tells whether a job is running or paused.
+ * @param state - the workflow state
+ */
+function busyJob(state) {
+    return state === 'running' || state === 'paused';
+}
+
+/**
+ * @brief Counts on from cncjs's last elapsed time with this device's clock.
+ *
+ * cncjs reports the elapsed time only when the controller answers a line,
+ * so once a short program sits in Grbl's buffer it stops changing. The
+ * server's clock may differ from this device's, so the count goes on from
+ * the last report, not from the start time.
+ *
+ * @return { elapsed(sender, now): the elapsed time, ms }
+ */
+export function createElapsedClock() {
+    let lastReport = null; // { value, at }
+    return {
+        elapsed(sender, now = Date.now()) {
+            const value = Number(sender.elapsedTime) || 0;
+            if (!lastReport || lastReport.value !== value || !(sender.startTime > 0)) {
+                lastReport = { value, at: now };
+            }
+            return sender.startTime > 0 ? value + (now - lastReport.at) : value;
+        },
+    };
 }
 
 /**
@@ -97,6 +128,8 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     const errorTracker = createErrorTracker();
     let lastMessageId = model.get().messages.at(-1)?.id ?? 0;
     let jobStart = model.get().sender.startTime ?? 0;
+    const elapsedClock = createElapsedClock();
+    let progressTimer = 0;
     let unseenError = false;
     const job = $('#run-job', root);
     const name = $('#run-name', root);
@@ -229,7 +262,19 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
 
         const progress = jobProgress(sender);
         const shownPercent = workflow.state === 'idle' && !(sender.finishTime > 0) ? 0 : progress.percent;
-        progressLine.textContent = progressText(sender, workflow.state);
+        progressLine.textContent = progressText(sender, workflow.state, elapsedClock.elapsed(sender));
+        // The elapsed time goes on between reports: redraw it every second during a job.
+        if (busyJob(workflow.state) && !progressTimer) {
+            progressTimer = setInterval(() => {
+                const current = model.get();
+                if (!busyJob(current.workflow.state)) {
+                    clearInterval(progressTimer);
+                    progressTimer = 0;
+                    return;
+                }
+                progressLine.textContent = progressText(current.sender, current.workflow.state, elapsedClock.elapsed(current.sender));
+            }, 1000);
+        }
         percent.textContent = workflow.state === 'idle' && !(sender.finishTime > 0) ? '' : `${shownPercent}%`;
         bar.style.width = `${shownPercent}%`;
         progressRole.setAttribute('aria-valuenow', String(shownPercent));
@@ -331,14 +376,20 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
      * @brief Shows the Toolpath / G-code switch and the Top / Angle switch.
      */
     function renderView() {
-        const showList = settings.get().runView === 'gcode';
+        // Without a program there is nothing to list: the toolpath shows the
+        // travel and the tool, and the choice comes back with the next program.
+        const loaded = model.get().gcode.loaded;
+        const showList = loaded && settings.get().runView === 'gcode';
         if (showList) {
             unseenError = false;
         }
         runViewSeg.replaceChildren(...[['toolpath', 'Toolpath'], ['gcode', 'G-code']].map(([value, label]) => el('button', {
             type: 'button',
             'aria-pressed': (value === 'gcode') === showList ? 'true' : 'false',
-            title: value === 'gcode' ? (unseenError ? 'The program listing; a line failed' : 'The program listing') : 'The toolpath preview',
+            disabled: value === 'gcode' && !loaded,
+            title: value === 'gcode'
+                ? (!loaded ? 'No program loaded' : unseenError ? 'The program listing; a line failed' : 'The program listing')
+                : 'The toolpath preview',
             onclick: () => settings.update({ runView: value })
         }, label, ...(value === 'gcode' && unseenError ? [el('span', { class: 'error-dot', 'aria-label': ', a line failed' })] : []))));
         toolpathArea.hidden = showList;

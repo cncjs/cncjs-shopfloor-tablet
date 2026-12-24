@@ -68,3 +68,16 @@ test('override targets become a reset followed by steps', async () => {
     assert.deepEqual(overrideSteps(500), [0, ...Array(10).fill(10)], 'clamped to 200');
     assert.deepEqual(overrideSteps(1), [0, ...Array(9).fill(-10)], 'clamped to 10');
 });
+
+test('the elapsed time counts on between cncjs reports, from this device\'s clock', async () => {
+    const { createElapsedClock, progressText } = await import('../src/js/views/run-panel.js');
+    const clock = createElapsedClock();
+    // The server's start time is far from this device's clock: it doesn't matter.
+    const sender = { total: 20, received: 19, startTime: 5_000_000, elapsedTime: 1_000 };
+    assert.equal(clock.elapsed(sender, 100_000), 1_000);
+    assert.equal(clock.elapsed(sender, 141_000), 42_000, 'no new report: counts on');
+    assert.equal(clock.elapsed({ ...sender, elapsedTime: 30_000 }, 141_500), 30_000, 'a new report resets the count');
+    assert.equal(clock.elapsed({ ...sender, elapsedTime: 30_000 }, 143_500), 32_000);
+    assert.equal(clock.elapsed({ total: 20, startTime: 0, elapsedTime: 0 }, 200_000), 0, 'no job: no count');
+    assert.equal(progressText(sender, 'running', 42_000), 'Line 19 of 20 · 0:42');
+});
