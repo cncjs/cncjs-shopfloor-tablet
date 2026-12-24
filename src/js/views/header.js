@@ -117,9 +117,11 @@ export function describeNotice(connection, machine, workflow) {
  * @brief Connects the header to the model.
  * @param options.model - the machine model
  * @param options.connection - the cncjs connection
+ * @param options.fullscreen - the full screen controller from createFullscreen()
+ * @param options.settings - the settings store (fullscreen)
  * @param options.root - the document
  */
-export function mountHeader({ model, connection, root = document }) {
+export function mountHeader({ model, connection, fullscreen, settings, root = document }) {
     const pill = $('#state-pill', root);
     const portLabel = $('#port-label', root);
     const actions = $('#header-actions', root);
@@ -153,5 +155,45 @@ export function mountHeader({ model, connection, root = document }) {
     }
 
     model.subscribe(['server', 'connection', 'machine', 'workflow'], render);
+    render();
+    if (fullscreen) {
+        mountFullscreenButton($('#header-fullscreen', root), fullscreen, settings);
+    }
+}
+
+const ENTER_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+const LEAVE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+
+/**
+ * @brief Wires up the full screen button in the header.
+ *
+ * The button enters or leaves full screen and keeps the choice as the
+ * per-device setting: while on, after switching apps the next tap returns
+ * to full screen (see fullscreen.js). Hidden where the browser
+ * doesn't allow full screen (e.g. Safari on iPhone).
+ *
+ * @param button - the header button
+ * @param fullscreen - the full screen controller
+ * @param settings - the settings store (fullscreen)
+ */
+function mountFullscreenButton(button, fullscreen, settings) {
+    if (!fullscreen.supported) {
+        button.hidden = true;
+        return;
+    }
+    button.hidden = false;
+
+    // The icon shows what the page is now; after the system left full screen
+    // (switching apps) a tap on it goes back rather than switching off.
+    function render() {
+        const on = fullscreen.isActive();
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.title = on ? 'Leave full screen' : 'Full screen (stays on after switching apps)';
+        button.innerHTML = on ? LEAVE_ICON : ENTER_ICON;
+    }
+
+    button.addEventListener('click', () => fullscreen.setEnabled(!fullscreen.isActive()));
+    settings.subscribe(render);
+    fullscreen.subscribe(render);
     render();
 }
