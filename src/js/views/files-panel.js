@@ -8,13 +8,15 @@
  * a tablet).
  *
  * Subfolders of the watch folder can be opened and loaded from; cncjs can't
- * write into them, so uploads go to the top. The folder last open is kept
+ * write into them, so uploads go to the top. Several files can be uploaded
+ * at once; they go one after another. The folder last open is kept
  * on this device and opened again next time, if it is still there.
  */
 
 import { $, el } from '../dom.js';
 import {
-    joinPath, parentPath, pathCrumbs, arrangeEntries, formatSize, formatDate, loadAvailability
+    joinPath, parentPath, pathCrumbs, arrangeEntries, formatSize, formatDate, loadAvailability,
+    planUploads, listNames
 } from '../files.js';
 import { t } from '../i18n.js';
 
@@ -67,6 +69,10 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
     let errorText = '';
     let request = 0;
     let wasShown = false;
+    let uploading = false;
+    // Files uploaded in the last seconds that cncjs may not list yet: name → { size, until }.
+    const recentUploads = new Map();
+    let recheckTimer = 0;
 
     /**
      * @brief Shows a status line under the loaded file, or hides it.
@@ -79,8 +85,17 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
         message.style.color = tone === 'danger' ? 'var(--danger)' : '';
     }
 
+    /** How often and how long to read the folder again after an upload, ms. */
+    const UPLOAD_RECHECK = 1000;
+    const UPLOAD_RECHECK_FOR = 10000;
+
     /**
      * @brief Reads the current folder from cncjs.
+     *
+     * cncjs lists the folder from its file watcher, which polls about every
+     * 5 s, so a file just uploaded may not be listed yet. Recent uploads are
+     * shown anyway, from what the tablet knows, and the folder is read again
+     * every second until cncjs lists them (at most 10 s after the upload).
      */
     async function refresh() {
         const id = ++request;
@@ -118,6 +133,9 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
             }
             entries = Array.isArray(result?.files) ? result.files : [];
             state = 'idle';
+            if (folder === '') {
+                addRecentUploads();
+            }
         } catch (err) {
             if (id !== request) {
                 return;
@@ -127,6 +145,27 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
             entries = [];
         }
         renderList();
+    }
+
+    /**
+     * @brief Shows recent uploads cncjs doesn't list yet, and reads again later.
+     */
+    function addRecentUploads() {
+        const now = Date.now();
+        for (const [name, { until }] of recentUploads) {
+            if (now >= until || entries.some((entry) => entry.type === 'f' && entry.name === name)) {
+                recentUploads.delete(name);
+            }
+        }
+        entries = [...entries, ...[...recentUploads].map(([name, { size }]) => ({ type: 'f', name, size, mtime: now }))];
+        root.defaultView.clearTimeout(recheckTimer);
+        if (recentUploads.size > 0) {
+            recheckTimer = root.defaultView.setTimeout(() => {
+                if (folder === '' && wasShown) {
+                    refresh();
+                }
+            }, UPLOAD_RECHECK);
+        }
     }
 
     /**
@@ -166,28 +205,79 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
     }
 
     /**
-     * @brief Uploads a file from this device to the top of the watch folder.
-     * @param file - a File from the file input
+     * @brief Uploads files from this device to the top of the watch folder.
+     *
+     * The server replaces an existing file without asking, so the tablet asks
+     * first: for one file, replace it or cancel; for several, replace the
+     * ones already there or skip them and upload the rest. The files go one
+     * after another; one that fails doesn't stop the others.
+     *
+     * @param files - Files from the file input
      */
-    async function upload(file) {
+    async function upload(files) {
+        uploading = true;
         try {
-            // The server replaces an existing file without asking, so ask here.
             const top = folder === '' ? { files: entries } : await api('/api/watch/files', { method: 'POST', json: { path: '' } });
-            const exists = (top?.files || []).some((entry) => entry.type === 'f' && entry.name === file.name);
-            if (exists && !(await confirm.ask({
-                title: t('Replace {{name}}?', { name: file.name }),
-                message: t('The watch folder already has {{name}}. The upload replaces it.', { name: file.name }),
-                confirmLabel: t('Replace')
-            }))) {
+            const { existing } = planUploads(files.map((file) => file.name), top?.files);
+            let chosen = files;
+            if (existing.length > 0 && files.length === 1) {
+                const replace = await confirm.ask({
+                    title: t('Replace {{name}}?', { name: files[0].name }),
+                    message: t('The watch folder already has {{name}}. The upload replaces it.', { name: files[0].name }),
+                    confirmLabel: t('Replace')
+                });
+                if (!replace) {
+                    return;
+                }
+            } else if (existing.length > 0) {
+                const replace = await confirm.ask({
+                    title: t('Replace files that are already there?'),
+                    message: t('The watch folder already has {{names}}. Replace them, or skip them and upload the rest.', { names: listNames(existing) }),
+                    confirmLabel: t('Replace them'),
+                    cancelLabel: t('Skip them')
+                });
+                if (!replace) {
+                    chosen = files.filter((file) => !existing.includes(file.name));
+                }
+            }
+            if (chosen.length === 0) {
+                say(t('Nothing was uploaded.'));
                 return;
             }
-            say(t('Uploading {{name}} ({{size}})…', { name: file.name, size: formatSize(file.size) }));
-            await api(`/api/watch/file?file=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file });
+            const done = [];
+            const failed = [];
+            for (const [index, file] of chosen.entries()) {
+                say(chosen.length === 1
+                    ? t('Uploading {{name}} ({{size}})…', { name: file.name, size: formatSize(file.size) })
+                    : t('Uploading {{name}} ({{size}}), {{index}} of {{total}}…', { name: file.name, size: formatSize(file.size), index: index + 1, total: chosen.length }));
+                try {
+                    await api(`/api/watch/file?file=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file });
+                    done.push(file.name);
+                } catch (err) {
+                    failed.push({ name: file.name, error: err.message || t('unknown error') });
+                }
+            }
+            // Show the top, with the one uploaded file selected, ready to load.
+            chosen.filter((file) => done.includes(file.name)).forEach(({ name, size }) => {
+                recentUploads.set(name, { size, until: Date.now() + UPLOAD_RECHECK_FOR });
+            });
             openFolder('');
-            selected = file.name;
-            say(t('Uploaded {{name}} to the top of the watch folder.', { name: file.name }));
+            selected = done.length === 1 ? done[0] : '';
+            if (failed.length === 0) {
+                say(done.length === 1
+                    ? t('Uploaded {{name}} to the top of the watch folder.', { name: done[0] })
+                    : t('Uploaded {{done}} of {{total}} files to the top of the watch folder.', { done: done.length, total: chosen.length }));
+            } else if (chosen.length === 1) {
+                say(t('Could not upload {{name}}: {{error}}', failed[0]), 'danger');
+            } else {
+                say(t('Uploaded {{done}} of {{total}} files. Could not upload {{names}}.', {
+                    done: done.length, total: chosen.length, names: listNames(failed.map((f) => f.name))
+                }), 'danger');
+            }
         } catch (err) {
-            say(t('Could not upload {{name}}: {{error}}', { name: file.name, error: err.message || t('unknown error') }), 'danger');
+            say(t('Could not upload: {{error}}', { error: err.message || t('unknown error') }), 'danger');
+        } finally {
+            uploading = false;
         }
     }
 
@@ -214,6 +304,7 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
         upButton.disabled = folder === '';
         // Inside a subfolder, say where an upload goes.
         uploadLabel.textContent = folder ? t('Upload to top') : t('Upload');
+        uploadLabel.parentElement.title = t('Upload files from this device to the top of the watch folder');
         uploadLabel.parentElement.setAttribute('aria-label', uploadLabel.textContent);
         const sort = settings.get().filesSort;
         sortSeg.replaceChildren(...[['date', t('Date'), t('Newest first')], ['name', t('Name'), t('By name')]].map(([value, label, title]) => el('button', {
@@ -317,14 +408,15 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
     }
 
     upButton.addEventListener('click', () => openFolder(parentPath(folder)));
-    refreshButton.addEventListener('click', refresh);
+    refreshButton.addEventListener('click', () => refresh());
     filterInput.addEventListener('input', renderList);
     unloadButton.addEventListener('click', () => connection.command('gcode:unload'));
     uploadInput.addEventListener('change', () => {
-        const [file] = uploadInput.files || [];
+        const files = [...(uploadInput.files || [])];
         uploadInput.value = '';
-        if (file) {
-            upload(file);
+        // One upload at a time: files chosen while one runs would race it.
+        if (files.length > 0 && !uploading) {
+            upload(files);
         }
     });
 
