@@ -741,22 +741,45 @@ input[type="checkbox"] {
 }
 
 /*
- * The readout gives way too: its rows shrink from 62 px to 42 px before the
- * column has to scroll. With the browser's bars showing (not fullscreen),
- * the jog feed hint goes and the gaps get tighter; with four or more axes,
- * the machine position moves beside the work position so a row needs less
- * height.
+ * The readout takes the height the column has left over, and its digits
+ * grow with it (jog-panel.js sets --dro-row, the height of one row). The
+ * column is 420 px wide, so the width caps the digits: nine characters
+ * such as "-1234.567" must fit between the axis letter and the Zero button.
+ * When the column is short, the readout gives way too: its rows shrink to
+ * 42 px before the column has to scroll. With the browser's bars showing
+ * (not fullscreen), the jog feed hint goes and the gaps get tighter; with
+ * four or more axes, the machine position moves beside the work position
+ * so a row needs less height.
  */
 [data-layout="tablet"] .dro {
     display: flex;
-    flex: 0 1 auto;
+    /* Grow from the minimum, not from the content: larger digits must not make the card taller. */
+    flex: 1 0 0;
     flex-direction: column;
+    container-type: inline-size;
     min-height: calc(var(--axes, 3) * var(--dro-min-row, 42px) + 10px);
 }
 
 [data-layout="tablet"] .dro-row {
-    flex: 1 1 62px;
+    flex: 1;
     min-height: var(--dro-min-row, 42px);
+}
+
+[data-layout="tablet"] .dro-axis {
+    font-size: clamp(20px, calc(var(--dro-row, 62px) * 0.24), 32px);
+}
+
+[data-layout="tablet"] .dro-value {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+[data-layout="tablet"] .dro-work {
+    font-size: clamp(28px, min(calc(var(--dro-row, 62px) * 0.5), calc((100cqw - 110px) / 5.4)), 72px);
+}
+
+[data-layout="tablet"] .dro-machine {
+    font-size: clamp(12px, calc(var(--dro-row, 62px) * 0.12), 18px);
 }
 
 @media (max-height: 700px) {
