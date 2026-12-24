@@ -6,11 +6,15 @@
  * cncjs does not announce changes. Tapping a file selects it and shows its
  * Load button; after loading, the panel switches to the Run tab (Machine on
  * a tablet).
+ *
+ * Subfolders of the watch folder can be opened and loaded from; cncjs can't
+ * write into them, so uploads go to the top. The folder last open is kept
+ * on this device and opened again next time, if it is still there.
  */
 
 import { $, el } from '../dom.js';
 import {
-    joinPath, parentPath, pathSegments, arrangeEntries, formatSize, formatDate, loadAvailability
+    joinPath, parentPath, pathCrumbs, arrangeEntries, formatSize, formatDate, loadAvailability
 } from '../files.js';
 import { t } from '../i18n.js';
 
@@ -33,7 +37,7 @@ function icon(markup) {
  * @brief Connects the Files panel.
  * @param options.model - the machine model
  * @param options.connection - the cncjs connection
- * @param options.settings - the settings store (filesSort)
+ * @param options.settings - the settings store (filesSort, filesFolder)
  * @param options.router - the router, to load the folder when the panel shows and to switch tabs after loading
  * @param options.confirm - the confirmation sheet, for replacing a file on upload
  * @param options.api - (path, options) => Promise, an authenticated apiRequest
@@ -44,6 +48,7 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
     const pathLabel = $('#files-path', root);
     const refreshButton = $('#files-refresh', root);
     const uploadInput = $('#files-upload', root);
+    const uploadLabel = $('#files-upload-label', root);
     const filterInput = $('#files-filter', root);
     const sortSeg = $('#files-sort', root);
     const loadedRow = $('#files-loaded', root);
@@ -53,7 +58,9 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
     const list = $('#files-list', root);
     const note = $('#files-note', root);
 
-    let folder = '';
+    let folder = settings.get().filesFolder || '';
+    // The remembered folder is checked once, the first time it is read.
+    let checkFolder = folder !== '';
     let entries = [];
     let selected = '';
     let state = 'idle'; // 'idle' | 'loading' | 'error' | 'unconfigured'
@@ -90,6 +97,21 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
                 renderList();
                 return;
             }
+            if (checkFolder) {
+                checkFolder = false;
+                // cncjs lists a missing folder as empty, so look for it in the folder above.
+                const above = await api('/api/watch/files', { method: 'POST', json: { path: parentPath(folder) } });
+                const name = folder.slice(folder.lastIndexOf('/') + 1);
+                if (id !== request) {
+                    return;
+                }
+                if (!(above?.files || []).some((entry) => entry.type === 'd' && entry.name === name)) {
+                    const gone = folder;
+                    openFolder('');
+                    say(t('{{folder}} is no longer in the watch folder; showing the top.', { folder: gone }));
+                    return;
+                }
+            }
             const result = await api('/api/watch/files', { method: 'POST', json: { path: folder } });
             if (id !== request) {
                 return;
@@ -112,9 +134,13 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
      * @param path - the folder, relative to the watch folder
      */
     function openFolder(path) {
+        say('');
         folder = path;
         selected = '';
         filterInput.value = '';
+        if (settings.get().filesFolder !== path) {
+            settings.update({ filesFolder: path });
+        }
         renderHead();
         refresh();
     }
@@ -157,12 +183,9 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
             }
             say(t('Uploading {{name}} ({{size}})…', { name: file.name, size: formatSize(file.size) }));
             await api(`/api/watch/file?file=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file });
-            say(t('Uploaded {{name}} to the top of the watch folder.', { name: file.name }));
-            folder = '';
+            openFolder('');
             selected = file.name;
-            filterInput.value = '';
-            renderHead();
-            await refresh();
+            say(t('Uploaded {{name}} to the top of the watch folder.', { name: file.name }));
         } catch (err) {
             say(t('Could not upload {{name}}: {{error}}', { name: file.name, error: err.message || t('unknown error') }), 'danger');
         }
@@ -172,10 +195,26 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
      * @brief Shows the folder path and the sort choice.
      */
     function renderHead() {
-        // The watch folder's own name is not known here; inside it, the path alone is clearer.
-        pathLabel.textContent = folder ? `/ ${pathSegments(folder).join(' / ')}` : t('Watch folder');
-        pathLabel.title = folder ? `${t('Watch folder')} / ${folder}` : t('The top of the watch folder');
+        // "./" is the top of the watch folder (its own name is not known here).
+        // It stays in place; the folders after it scroll, showing the open one.
+        const crumbs = pathCrumbs(folder);
+        const crumb = ({ label, path }, index) => {
+            const open = index === crumbs.length - 1;
+            return el('button', {
+                type: 'button',
+                class: 'files-crumb',
+                'aria-current': open ? 'location' : null,
+                title: path === '' ? t('The top of the watch folder') : t('Open {{folder}}', { folder: path }),
+                onclick: open ? null : () => openFolder(path)
+            }, label);
+        };
+        const rest = el('span', { class: 'files-crumbs' }, ...crumbs.slice(1).map((c, i) => crumb(c, i + 1)));
+        pathLabel.replaceChildren(crumb(crumbs[0], 0), rest);
+        showPathEnd();
         upButton.disabled = folder === '';
+        // Inside a subfolder, say where an upload goes.
+        uploadLabel.textContent = folder ? t('Upload to top') : t('Upload');
+        uploadLabel.parentElement.setAttribute('aria-label', uploadLabel.textContent);
         const sort = settings.get().filesSort;
         sortSeg.replaceChildren(...[['date', t('Date'), t('Newest first')], ['name', t('Name'), t('By name')]].map(([value, label, title]) => el('button', {
             type: 'button',
@@ -184,6 +223,21 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
             onclick: () => settings.update({ filesSort: value })
         }, label)));
         note.textContent = t('Uploads go to the top of the watch folder.');
+    }
+
+    /**
+     * @brief Scrolls a long path to its end, the open folder.
+     *
+     * Only possible once the panel is laid out, so it runs on the next frame
+     * and again when the panel comes into view.
+     */
+    function showPathEnd() {
+        root.defaultView.requestAnimationFrame(() => {
+            const rest = pathLabel.querySelector('.files-crumbs');
+            if (rest) {
+                rest.scrollLeft = rest.scrollWidth;
+            }
+        });
     }
 
     /**
@@ -286,6 +340,7 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
     router.subscribe(({ panels }) => {
         const shown = panels.includes('files');
         if (shown && !wasShown) {
+            showPathEnd();
             refresh();
         }
         wasShown = shown;

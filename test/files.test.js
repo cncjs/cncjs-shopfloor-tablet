@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinPath, parentPath, pathSegments, arrangeEntries, formatSize, formatDate, loadAvailability } from '../src/js/files.js';
+import { joinPath, parentPath, pathSegments, pathCrumbs, arrangeEntries, formatSize, formatDate, loadAvailability } from '../src/js/files.js';
 
 test('paths are relative to the watch folder', () => {
     assert.equal(joinPath('', 'a.nc'), 'a.nc');
@@ -43,4 +43,15 @@ test('loading is refused during a job, since cncjs would stop it', () => {
     assert.equal(loadAvailability({ connected: true, workflow: 'idle' }).canLoad, true);
     assert.equal(loadAvailability({ connected: true, workflow: 'paused' }).canLoad, false);
     assert.equal(loadAvailability({ connected: false, workflow: 'idle' }).canLoad, false);
+});
+
+test('the folder path starts at ./ and every part opens its folder', () => {
+    assert.deepEqual(pathCrumbs(''), [{ label: './', path: '' }]);
+    assert.deepEqual(pathCrumbs('jobs'), [{ label: './', path: '' }, { label: 'jobs', path: 'jobs' }]);
+    assert.deepEqual(pathCrumbs('jobs/2026/pcb'), [
+        { label: './', path: '' },
+        { label: 'jobs/', path: 'jobs' },
+        { label: '2026/', path: 'jobs/2026' },
+        { label: 'pcb', path: 'jobs/2026/pcb' }
+    ]);
 });

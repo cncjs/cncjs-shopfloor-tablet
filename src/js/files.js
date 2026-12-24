@@ -39,6 +39,27 @@ export function pathSegments(folder) {
 }
 
 /**
+ * @brief Splits a folder into the parts of its tappable path.
+ *
+ * 'jobs/2026/pcb' → './' (the top), 'jobs/', '2026/', 'pcb'. Each part
+ * opens its folder; the last one is the folder that is open.
+ *
+ * @param folder - a path relative to the watch folder
+ * @return [{ label, path }], the top first
+ */
+export function pathCrumbs(folder) {
+    const names = pathSegments(folder);
+    const crumbs = [{ label: './', path: '' }];
+    names.forEach((name, index) => {
+        crumbs.push({
+            label: index < names.length - 1 ? `${name}/` : name,
+            path: names.slice(0, index + 1).join('/')
+        });
+    });
+    return crumbs;
+}
+
+/**
  * @brief Keeps the entries worth showing and puts them in order.
  *
  * Hidden files (dot names, including the server's temporary upload files)

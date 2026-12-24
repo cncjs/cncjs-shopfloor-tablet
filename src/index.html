@@ -312,13 +312,13 @@
                 <button id="files-up" type="button" class="icon-btn" aria-label="Up one folder" title="Up one folder">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
                 </button>
-                <span id="files-path" class="grow mono files-path"></span>
+                <nav id="files-path" class="grow mono files-path" aria-label="Folder path"></nav>
                 <button id="files-refresh" type="button" class="icon-btn" aria-label="Refresh" title="Read the folder again">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>
                 </button>
-                <label class="btn" title="Upload a file from this device to the top of the watch folder">
+                <label id="files-upload-button" class="btn" title="Upload a file from this device to the top of the watch folder">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
-                    Upload
+                    <span id="files-upload-label">Upload</span>
                     <input id="files-upload" type="file" class="visually-hidden">
                 </label>
             </div>
