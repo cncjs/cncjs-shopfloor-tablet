@@ -13,6 +13,8 @@
  * or never. cncjs's default is off, so a missing or unreadable value means off.
  */
 
+import { t } from './i18n.js';
+
 export const PROBE_TIMEOUT = 5000;
 export const RETRY_DELAY = 3000; // between probes while the server looks unreachable
 export const IDLE_DELAY = 10000; // between probes while HTTP is fine
@@ -156,20 +158,20 @@ export function resolveOfflineFallback(setting, cncjsValue) {
  * @return the text
  */
 export function describeOfflineFallback({ setting, cncjsValue, controlled }) {
-    const needsWorker = controlled ? '' : ' Not on this device yet: the offline page needs the app\'s service worker (HTTPS, or installed as an app).';
+    const needsWorker = controlled ? '' : ` ${t('Not on this device yet: the offline page needs the app\'s service worker (HTTPS, or installed as an app).')}`;
     if (setting === 'on') {
-        return `After ${RECOVERY_DELAY} s without the server, show the offline page; it returns by itself when cncjs is back.${needsWorker}`;
+        return t('After {{seconds}} s without the server, show the offline page; it returns by itself when cncjs is back.', { seconds: RECOVERY_DELAY }) + needsWorker;
     }
     if (setting === 'off') {
-        return 'Keep this page open and keep reconnecting, however long the server is gone.';
+        return t('Keep this page open and keep reconnecting, however long the server is gone.');
     }
     if (cncjsValue === true) {
-        return `cncjs is set to show the offline page after ${RECOVERY_DELAY} s without the server (connectionRecovery.offlineFallback in .cncrc).${needsWorker}`;
+        return t('cncjs is set to show the offline page after {{seconds}} s without the server (connectionRecovery.offlineFallback in .cncrc).', { seconds: RECOVERY_DELAY }) + needsWorker;
     }
     if (cncjsValue === false) {
-        return 'cncjs keeps the page open (connectionRecovery.offlineFallback is off in .cncrc), so this page does too.';
+        return t('cncjs keeps the page open (connectionRecovery.offlineFallback is off in .cncrc), so this page does too.');
     }
-    return 'Could not read the cncjs setting (needs cncjs 1.14.2 or later), so this page stays open.';
+    return t('Could not read the cncjs setting (needs cncjs 1.14.2 or later), so this page stays open.');
 }
 
 /**

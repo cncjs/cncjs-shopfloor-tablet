@@ -34,6 +34,7 @@
  */
 
 import { wcsNumber } from './operations.js';
+import { t } from '../i18n.js';
 
 /** Prefix of the cncjs global variables the sequence uses. */
 export const VARIABLE_PREFIX = 'probe_';
@@ -138,7 +139,7 @@ export function toGcodeWithSteps(plan, { modal = {}, reportInches = false, title
             break;
         }
         default:
-            throw new Error(`Unknown probe step: ${step.kind}`);
+            throw new Error(t('Unknown probe step: {{kind}}', { kind: step.kind }));
         }
         for (let i = first; i < lines.length; i++) {
             stepOf.push(index);

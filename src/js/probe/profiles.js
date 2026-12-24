@@ -11,6 +11,8 @@
  * controller is in.
  */
 
+import { t, mark } from '../i18n.js';
+
 /** Version of the stored data; raise it when the shape changes. */
 export const SCHEMA_VERSION = 1;
 
@@ -19,9 +21,9 @@ export const PROFILES_STATE_KEY = 'probe';
 
 /** The kinds of probe and what each one is. */
 export const PROBE_KINDS = Object.freeze({
-    plate: 'Touch plate or block',
-    probe3d: '3D touch probe',
-    needle: 'Conductive needle',
+    plate: mark('Touch plate or block'),
+    probe3d: mark('3D touch probe'),
+    needle: mark('Conductive needle'),
 });
 
 /** Probing operations, in the order the wizard lists them. */
@@ -63,8 +65,8 @@ const DEFAULTS = Object.freeze({
 
 /** Switch types of a probe. */
 export const SWITCH_TYPES = Object.freeze({
-    NO: 'Normally open',
-    NC: 'Normally closed',
+    NO: mark('Normally open'),
+    NC: mark('Normally closed'),
 });
 
 /**
@@ -101,7 +103,7 @@ export function normalizeProfile(value = {}) {
         : possible;
     return {
         id: typeof value.id === 'string' && value.id ? value.id : newProfileId(),
-        name: String(value.name ?? '').trim() || PROBE_KINDS[kind],
+        name: String(value.name ?? '').trim() || t(PROBE_KINDS[kind]),
         kind,
         operations,
         thickness: number('thickness', 0),

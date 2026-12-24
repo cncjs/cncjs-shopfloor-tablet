@@ -51,6 +51,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     offlineFallback: 'cncjs',
     // Toolpath preview: 'top' or 'angle'.
     toolpathView: 'top',
+    // Language: 'auto' follows cncjs (then the browser), or a code from i18n.js LANGUAGES.
+    language: 'auto',
     // Run tab card: 'toolpath' (the preview) or 'gcode' (the listing).
     runView: 'toolpath',
     // Spindle sheet: the last speed started from it, rpm.

@@ -16,6 +16,7 @@ import {
     insertKey, backspace, macroContext, previewMacro
 } from '../mdi.js';
 import { ACTIVE_STATE } from '../controller-state.js';
+import { t } from '../i18n.js';
 
 /**
  * @brief Connects the MDI panel.
@@ -122,7 +123,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
             consoleBox.firstElementChild.remove();
         }
         if (consoleBox.childElementCount === 0) {
-            consoleBox.append(el('div', { class: 'empty' }, 'Replies from the controller show here.'));
+            consoleBox.append(el('div', { class: 'empty' }, t('Replies from the controller show here.')));
         }
         if (atBottom || rebuild || followConsole) {
             consoleBox.scrollTop = consoleBox.scrollHeight;
@@ -158,7 +159,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         recent.replaceChildren(...history.slice(0, shown).map((command) => el('button', {
             type: 'button',
             class: 'btn mono',
-            title: `Put "${command}" in the command line`,
+            title: t('Put "{{command}}" in the command line', { command }),
             onclick: () => {
                 input.value = command;
                 placeCaret(command.length);
@@ -173,7 +174,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         const native = settings.get().mdiNativeKeyboard;
         input.inputMode = native ? 'text' : 'none';
         nativeKey.setAttribute('aria-pressed', native ? 'true' : 'false');
-        nativeKey.title = native ? 'Use the G-code keyboard only' : 'Also use the device keyboard';
+        nativeKey.title = native ? t('Use the G-code keyboard only') : t('Also use the device keyboard');
     }
 
     /**
@@ -213,9 +214,9 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         const more = el('button', {
             type: 'button',
             class: 'btn more',
-            title: 'All macros',
+            title: t('All macros'),
             onclick: () => macrosDialog.showModal()
-        }, 'More…');
+        }, t('More…'));
         macrosBox.replaceChildren(...buttons, more);
         if (macrosBox.clientWidth === 0) {
             return; // not visible yet; fitted again when the panel shows
@@ -253,7 +254,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
             return;
         }
         if (settings.get().confirmMacros && !(await confirm.ask({
-            title: `Run ${macro.name}?`,
+            title: t('Run {{name}}?', { name: macro.name }),
             message: previewMacro(macro.content),
             confirmLabel: 'Run'
         }))) {
@@ -261,7 +262,7 @@ export function mountMdiPanel({ model, connection, settings, router, confirm, ap
         }
         if (sendable()) {
             // Mark where the macro's lines start, so the messages read back later make sense.
-            model.addMessage('note', `Macro: ${macro.name}`);
+            model.addMessage('note', t('Macro: {{name}}', { name: macro.name }));
             connection.command('macro:run', macro.id, macroContext(getProgramBounds()));
         }
     }

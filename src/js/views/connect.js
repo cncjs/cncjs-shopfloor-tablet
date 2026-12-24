@@ -13,6 +13,7 @@
 
 import { $, el } from '../dom.js';
 import { describePortEntry, configuredPortName } from '../ports.js';
+import { t } from '../i18n.js';
 
 export const DEFAULT_BAUDRATES = [250000, 115200, 57600, 38400, 19200, 9600];
 export const CONTROLLER_ORDER = ['Grbl', 'Marlin', 'Smoothie', 'TinyG'];
@@ -175,14 +176,14 @@ export function mountConnectPanel({ model, connection, settings, root = document
         lostBanner.hidden = !lost;
         if (lost) {
             const name = configuredPortName(conn.port, configuredPorts) || conn.port;
-            lostTitle.textContent = `Connection to ${name} was lost`;
+            lostTitle.textContent = t('Connection to {{name}} was lost', { name });
             reconnectButton.disabled = opening;
-            reconnectButton.textContent = opening ? 'Reconnecting…' : 'Reconnect';
+            reconnectButton.textContent = opening ? t('Reconnecting…') : t('Reconnect');
             lostDisconnectButton.disabled = opening;
         }
 
         connectButton.disabled = opening || !selectedPort || model.get().server.status !== 'connected';
-        connectButton.textContent = opening ? 'Connecting…' : 'Connect';
+        connectButton.textContent = opening ? t('Connecting…') : t('Connect');
         errorText.hidden = !conn.error;
         errorText.textContent = conn.error;
     }

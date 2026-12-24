@@ -11,6 +11,7 @@ import { describeInstall } from '../pwa.js';
 import { parseSteps } from '../jog.js';
 import { reportedExtraAxes } from './jog-panel.js';
 import { describeOfflineFallback } from '../server-watch.js';
+import { LANGUAGES, chooseLanguage, readCncjsLanguage, t, mark } from '../i18n.js';
 import { parseRecentShown } from '../mdi.js';
 import { POSITION_COLOR_PRESETS, MIN_CONTRAST, TEXT_COLOR_ROLES, contrastRatio, normalizeHexColor, normalizeModeColors } from '../position-colors.js';
 
@@ -35,10 +36,10 @@ export function parseFeed(text) {
 }
 
 const COLOR_MODE_CHOICES = [
-    { value: 'cncjs', label: 'Follow cncjs', hint: 'Uses the color mode chosen in the full cncjs interface (Settings > General). If that is set to System, this device\'s light or dark setting decides.' },
-    { value: 'light', label: 'Light', hint: 'Always light on this device, whatever cncjs uses.' },
-    { value: 'dark', label: 'Dark', hint: 'Always dark on this device, whatever cncjs uses.' },
-    { value: 'system', label: 'Auto', hint: 'Follows this device\'s light or dark setting, whatever cncjs uses.' }
+    { value: 'cncjs', label: mark('Follow cncjs'), hint: mark('Uses the color mode chosen in the full cncjs interface (Settings > General). If that is set to System, this device\'s light or dark setting decides.') },
+    { value: 'light', label: mark('Light'), hint: mark('Always light on this device, whatever cncjs uses.') },
+    { value: 'dark', label: mark('Dark'), hint: mark('Always dark on this device, whatever cncjs uses.') },
+    { value: 'system', label: mark('Auto'), hint: mark('Follows this device\'s light or dark setting, whatever cncjs uses.') }
 ];
 
 /**
@@ -73,6 +74,7 @@ export function mountSettingsPanel({
     const feedZInput = $('#jog-feed-z', root);
     const diagonalsToggle = $('#jog-diagonals', root);
     const continuousToggle = $('#jog-continuous', root);
+    const languageSelect = $('#settings-language', root);
     const confirmZeroToggle = $('#confirm-zero', root);
     const confirmMacrosToggle = $('#confirm-macros', root);
     const recentShownInput = $('#mdi-recent-shown', root);
@@ -99,6 +101,17 @@ export function mountSettingsPanel({
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
     diagonalsToggle.addEventListener('click', () => settings.update({ jogDiagonals: !settings.get().jogDiagonals }));
     continuousToggle.addEventListener('click', () => settings.update({ jogContinuous: !settings.get().jogContinuous }));
+
+    // Language: the page reloads, so every text is drawn again in the new one.
+    const cncjsLanguage = chooseLanguage({ cncjs: readCncjsLanguage(window), browser: navigator.languages || [] });
+    languageSelect.replaceChildren(
+        el('option', { value: 'auto' }, t('Follow cncjs ({{language}})', { language: LANGUAGES[cncjsLanguage] })),
+        ...Object.entries(LANGUAGES).map(([code, name]) => el('option', { value: code }, name)));
+    languageSelect.value = settings.get().language in LANGUAGES ? settings.get().language : 'auto';
+    languageSelect.addEventListener('change', () => {
+        settings.update({ language: languageSelect.value });
+        window.location.reload();
+    });
     confirmZeroToggle.addEventListener('click', () => settings.update({ confirmZero: !settings.get().confirmZero }));
     confirmMacrosToggle.addEventListener('click', () => settings.update({ confirmMacros: !settings.get().confirmMacros }));
     recentShownInput.addEventListener('change', () => {
@@ -159,7 +172,7 @@ export function mountSettingsPanel({
      */
     function renderOfflineFallback() {
         const setting = settings.get().offlineFallback;
-        offlineSeg.replaceChildren(...[['cncjs', 'Like cncjs'], ['on', 'Offline page'], ['off', 'Stay open']].map(([value, label]) => el('button', {
+        offlineSeg.replaceChildren(...[['cncjs', t('Like cncjs')], ['on', t('Offline page')], ['off', t('Stay open')]].map(([value, label]) => el('button', {
             type: 'button',
             'aria-pressed': setting === value ? 'true' : 'false',
             onclick: () => settings.update({ offlineFallback: value })
@@ -183,11 +196,11 @@ export function mountSettingsPanel({
         }
         lastAxesKey = key;
         if (conn.status !== 'open') {
-            axesHint.textContent = 'Connect to see which axes the controller reports.';
+            axesHint.textContent = t('Connect to see which axes the controller reports.');
         } else if (extra.length === 0) {
-            axesHint.textContent = 'The controller reports X, Y and Z.';
+            axesHint.textContent = t('The controller reports X, Y and Z.');
         } else {
-            axesHint.textContent = `The controller also reports ${extra.join(', ')}. Hide axes that are not in use.`;
+            axesHint.textContent = t('The controller also reports {{extra}}. Hide axes that are not in use.', { extra: extra.join(', ') });
         }
         axesToggles.replaceChildren(...extra.map((axis) => el('span', { class: 'row axis-toggle' },
             el('span', {}, axis),
@@ -196,7 +209,7 @@ export function mountSettingsPanel({
                 class: 'toggle',
                 role: 'switch',
                 'aria-checked': hidden.includes(axis) ? 'false' : 'true',
-                'aria-label': `Show ${axis}`,
+                'aria-label': t('Show {{axis}}', { axis }),
                 onclick: () => {
                     const current = settings.get().hiddenAxes;
                     settings.update({ hiddenAxes: current.includes(axis) ? current.filter((a) => a !== axis) : [...current, axis] });
@@ -212,12 +225,12 @@ export function mountSettingsPanel({
         colorSeg.replaceChildren(...COLOR_MODE_CHOICES.map(({ value, label, hint }) =>
             el('button', {
                 type: 'button',
-                title: hint,
+                title: t(hint),
                 'aria-pressed': value === current ? 'true' : 'false',
                 onclick: () => settings.update({ colorMode: value })
-            }, label)
+            }, t(label))
         ));
-        colorHint.textContent = (COLOR_MODE_CHOICES.find((c) => c.value === current) || COLOR_MODE_CHOICES[0]).hint;
+        colorHint.textContent = t((COLOR_MODE_CHOICES.find((c) => c.value === current) || COLOR_MODE_CHOICES[0]).hint);
     }
 
     /**
@@ -233,13 +246,13 @@ export function mountSettingsPanel({
         const selected = colors[mode];
         const presets = POSITION_COLOR_PRESETS[role.presets][mode];
         const choose = (color) => settings.update({ [key]: { ...colors, [mode]: color } });
-        const name = role.label;
-        const sample = el('span', { class: `mono color-sample-${kind}`, 'aria-hidden': 'true' }, role.sample);
+        const name = t(role.label);
+        const sample = el('span', { class: `mono color-sample-${kind}`, 'aria-hidden': 'true' }, t(role.sample));
         const custom = el('input', {
             type: 'color',
             value: selected || (mode === 'dark' ? '#e4e4e4' : '#222222'),
-            'aria-label': `Other color for ${name}`,
-            title: 'Pick another color'
+            'aria-label': t('Other color for {{name}}', { name }),
+            title: t('Pick another color')
         });
         custom.addEventListener('change', () => {
             const color = normalizeHexColor(custom.value);
@@ -253,9 +266,9 @@ export function mountSettingsPanel({
                 type: 'button',
                 class: 'swatch swatch-default',
                 'aria-pressed': selected === null ? 'true' : 'false',
-                title: role.defaultTitle,
+                title: t(role.defaultTitle),
                 onclick: () => choose(null)
-            }, 'Default'),
+            }, t('Default')),
             ...presets.map((color) => el('button', {
                 type: 'button',
                 class: 'swatch',
@@ -276,7 +289,7 @@ export function mountSettingsPanel({
             const ratio = contrastRatio(selected, surface);
             if (ratio < MIN_CONTRAST[kind]) {
                 children.push(el('p', { class: 'label', role: 'status', style: 'margin: 0; color: var(--warn)' },
-                    `Hard to read on this background (contrast ${Math.floor(ratio * 10) / 10}:1, ${MIN_CONTRAST[kind]}:1 or more is better).`));
+                    t('Hard to read on this background (contrast {{ratio}}:1, {{min}}:1 or more is better).', { ratio: Math.floor(ratio * 10) / 10, min: MIN_CONTRAST[kind] })));
             }
         }
         colorChoices[kind].replaceChildren(...children);
@@ -289,8 +302,8 @@ export function mountSettingsPanel({
         const dark = settings.get().appliedColorMode === 'dark';
         for (const note of colorModeNotes) {
             note.textContent = dark
-                ? 'For dark mode, which is showing now. Light mode keeps its own colors.'
-                : 'For light mode, which is showing now. Dark mode keeps its own colors.';
+                ? t('For dark mode, which is showing now. Light mode keeps its own colors.')
+                : t('For light mode, which is showing now. Dark mode keeps its own colors.');
         }
         for (const kind of Object.keys(TEXT_COLOR_ROLES)) {
             renderColorChoice(kind);
@@ -303,7 +316,7 @@ export function mountSettingsPanel({
     function renderConnection() {
         const { connection: conn, server } = model.get();
         const label = describePort(conn, server.configuredPorts);
-        connectionLabel.textContent = label ? `${label} · ${conn.baudrate}` : 'Not connected';
+        connectionLabel.textContent = label ? `${label} · ${conn.baudrate}` : t('Not connected');
         connectionActions.hidden = conn.status !== 'open';
         disconnectNote.hidden = conn.status !== 'open';
     }

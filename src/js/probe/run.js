@@ -5,6 +5,8 @@
  * Kept free of the DOM so it can be unit tested.
  */
 
+import { t } from '../i18n.js';
+
 /**
  * @brief Reads a Grbl probe report.
  * @param line - a line from the controller, e.g. '[PRB:-10.000,-5.000,-62.415:1]'
@@ -91,29 +93,29 @@ export function checkReadiness(state) {
     const blocking = [];
     const notes = [];
     if (!state.connected) {
-        blocking.push('Connect to the machine first.');
+        blocking.push(t('Connect to the machine first.'));
     } else if (state.controllerType !== 'Grbl') {
-        blocking.push(`Probing works with Grbl for now; this machine runs ${state.controllerType || 'another controller'}.`);
+        blocking.push(t('Probing works with Grbl for now; this machine runs {{value}}.', { value: state.controllerType || t('another controller') }));
     } else if (state.workflow !== 'idle') {
-        blocking.push('A job is running or paused.');
+        blocking.push(t('A job is running or paused.'));
     } else if (state.activeState !== 'Idle') {
-        blocking.push(`The machine is not idle (${state.activeState || 'unknown'}).`);
+        blocking.push(t('The machine is not idle ({{state}}).', { state: state.activeState || t('unknown') }));
     }
     if (!state.profile) {
-        blocking.push('Choose a probe.');
+        blocking.push(t('Choose a probe.'));
     } else {
         if (state.profile.spindleOff && (state.spindle === 'M3' || state.spindle === 'M4')) {
-            blocking.push('Stop the spindle first (M5).');
+            blocking.push(t('Stop the spindle first (M5).'));
         }
         if (state.probeInput) {
-            blocking.push('The probe input is active already: check that nothing touches, and the wiring.');
+            blocking.push(t('The probe input is active already: check that nothing touches, and the wiring.'));
         } else if (state.profile.checkContinuity && !state.tapSeen) {
             blocking.push(state.profile.kind === 'plate'
-                ? 'Test the connection: touch the plate to the tool and watch the probe light come on.'
-                : 'Test the connection: touch the probe tip and watch the probe light come on.');
+                ? t('Test the connection: touch the plate to the tool and watch the probe light come on.')
+                : t('Test the connection: touch the probe tip and watch the probe light come on.'));
         }
         if (state.profile.conductiveOnly) {
-            notes.push('This probe works only on metal (conductive) workpieces.');
+            notes.push(t('This probe works only on metal (conductive) workpieces.'));
         }
     }
     blocking.push(...(state.planProblems || []));
@@ -204,7 +206,7 @@ export function createRunTracker(lines, { pendingBefore = 0 } = {}) {
                 if (report.ok) {
                     contacts.push(report);
                 } else if (!failed) {
-                    failed = 'the probe found no contact';
+                    failed = t('the probe found no contact');
                 }
                 return;
             }
@@ -224,7 +226,7 @@ export function createRunTracker(lines, { pendingBefore = 0 } = {}) {
             if (isOk) {
                 acknowledged = answered.own + 1;
             } else if (!failed) {
-                failed = `the controller refused "${sent[answered.own].line}" (${line})`;
+                failed = t('the controller refused "{{line}}" ({{reply}})', { line: sent[answered.own].line, reply: line });
             }
         },
 
@@ -238,7 +240,7 @@ export function createRunTracker(lines, { pendingBefore = 0 } = {}) {
          */
         giveUpOnReports() {
             if (!failed && contacts.length < probes) {
-                failed = 'the probe found no contact';
+                failed = t('the probe found no contact');
             }
         },
 

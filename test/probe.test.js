@@ -93,7 +93,7 @@ test('expressions evaluate numbers, operators, parentheses and stored names', ()
 
 test('validation explains what is missing', () => {
     assert.deepEqual(validate('z', plate, { wcs: 'G54' }), []);
-    assert.match(validate('corner', plate, { wcs: 'G54' })[0], /not set up for corner/);
+    assert.match(validate('corner', plate, { wcs: 'G54' })[0], /not set up for Corner/);
     assert.match(validate('z', plate, { wcs: 'G60' })[0], /work offset/);
     assert.deepEqual(validate('edge', probe3d, { wcs: 'G54' }), ['Choose an edge.']);
     assert.deepEqual(validate('corner', probe3d, { wcs: 'G54', corner: 'front-left' }), ['Set how far to move along the stock before probing.']);

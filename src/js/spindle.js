@@ -12,6 +12,7 @@
  */
 
 import { ACTIVE_STATE } from './controller-state.js';
+import { t } from './i18n.js';
 
 /** Spindle speed the sheet starts with on a device that has none saved. */
 export const DEFAULT_SPINDLE_SPEED = 10000;
@@ -46,21 +47,21 @@ export function spindleState(machine) {
  */
 export function spindleAvailability({ workflow, activeState, connected }) {
     if (!connected) {
-        return { allowed: false, reason: 'No machine connected.' };
+        return { allowed: false, reason: t('No machine connected.') };
     }
     if (workflow === 'running' || workflow === 'paused') {
-        return { allowed: false, reason: 'A job is running or paused: the program controls the spindle and coolant. A command sent now would run in the middle of the program when it resumes.' };
+        return { allowed: false, reason: t('A job is running or paused: the program controls the spindle and coolant. A command sent now would run in the middle of the program when it resumes.') };
     }
     switch (activeState) {
     case ACTIVE_STATE.ALARM:
-        return { allowed: false, reason: 'The machine is in alarm. Home or unlock it first.' };
+        return { allowed: false, reason: t('The machine is in alarm. Home or unlock it first.') };
     case ACTIVE_STATE.IDLE:
     case ACTIVE_STATE.UNKNOWN:
     case undefined:
         // Idle, or a controller that reports no state (Marlin).
         return { allowed: true, reason: '' };
     default:
-        return { allowed: false, reason: `The machine is busy (${activeState}). Wait until it is idle.` };
+        return { allowed: false, reason: t('The machine is busy ({{activeState}}). Wait until it is idle.', { activeState }) };
     }
 }
 
@@ -73,10 +74,10 @@ export function spindleAvailability({ workflow, activeState, connected }) {
 export function readSpindleSpeed(text, maxSpeed = 0) {
     const value = Number(String(text).trim().replace(',', '.'));
     if (String(text).trim() === '' || !Number.isFinite(value) || value <= 0) {
-        return { speed: null, problem: 'Enter a speed above 0.' };
+        return { speed: null, problem: t('Enter a speed above 0.') };
     }
     if (maxSpeed > 0 && value > maxSpeed) {
-        return { speed: null, problem: `The machine's maximum is ${maxSpeed} rpm ($30).` };
+        return { speed: null, problem: t('The machine\'s maximum is {{maxSpeed}} rpm ($30).', { maxSpeed }) };
     }
     return { speed: Math.round(value), problem: '' };
 }

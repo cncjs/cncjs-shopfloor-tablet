@@ -29,7 +29,7 @@ test('progress counts acknowledged lines', () => {
 });
 
 test('hold reasons explain the pause; tool changes and errors ask before resuming', () => {
-    assert.deepEqual(describeHold({ data: 'M6', msg: 'T2 M6' }), { title: 'Tool change (M6)', message: 'T2 M6', needsConfirm: true });
+    assert.deepEqual(describeHold({ data: 'M6', msg: 'T2 M6' }), { title: 'Tool change (M6)', message: 'T2 M6', needsConfirm: true, toolChange: true });
     assert.equal(describeHold({ data: 'M0', msg: 'Check clamps' }).title, 'Program pause (M0)');
     assert.equal(describeHold({ err: true, msg: 'error:22' }).needsConfirm, true);
     assert.equal(describeHold(null).title, 'Paused');
