@@ -692,6 +692,14 @@ input[type="checkbox"] {
 .action-group > .btn {
     min-width: 0;
     padding: 0 8px;
+    /* Longer words in other languages wrap inside the button instead of overflowing. */
+    white-space: normal;
+    line-height: 1.15;
+}
+
+/* On a phone the Home button needs its width for longer words (Referenz, Origine). */
+[data-layout="phone"] #home-button svg {
+    display: none;
 }
 
 .jog-pad {
