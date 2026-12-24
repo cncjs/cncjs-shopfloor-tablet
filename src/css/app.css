@@ -1585,14 +1585,32 @@ dialog.sheet::backdrop {
     color: var(--ok);
 }
 
-/* The preview takes the height left over on a phone and in the tablet's Run column. */
+/*
+ * The preview takes the height left over on a phone and in the tablet's Run
+ * column. When little is left (the hold notice is up), the canvas or the
+ * listing gives way first, so the size line under it stays visible; below
+ * the card's minimum the column scrolls instead of cutting the card off.
+ */
 .run-panel {
     min-height: 100%;
 }
 
 .run-panel > .toolpath-card {
     flex: 1 1 auto;
+    min-height: 150px;
+}
+
+.run-panel .toolpath-canvas,
+.run-panel .gcode-box {
     min-height: 0;
+}
+
+/* The hold notice on one line where it fits: title, then the message. */
+.run-hold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
 }
 
 /* ---------- Drag-only slider (see drag-slider.js) ---------- */
@@ -2076,7 +2094,10 @@ dialog.sheet::backdrop {
 }
 
 .run-views > button {
+    display: inline-flex;
+    align-items: center;
     min-height: 32px;
+    white-space: nowrap;
 }
 
 .error-dot {
