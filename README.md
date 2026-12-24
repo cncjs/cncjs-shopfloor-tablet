@@ -2,6 +2,8 @@
 
 A simple, touch-friendly UI for [cncjs](https://github.com/cncjs/cncjs) on phones and tablets, for setting up and running jobs on the shop floor.
 
+**New here? Read the [user guide](docs/README.md)**: installing, the screen, jogging, running jobs, probing and settings, with screenshots.
+
 > **Version 3 is in alpha.** It is a rebuild with phone and tablet layouts, light and dark color modes, and support for installing it as an app. Try it, and tell us what works and what doesn't: see [Feedback](#feedback).
 >
 > The current stable release is **v2.0.1**: see the [`v2` branch](https://github.com/cncjs/cncjs-shopfloor-tablet/tree/v2) and the [releases](https://github.com/cncjs/cncjs-shopfloor-tablet/releases). `npm install` without a tag still installs v2.
