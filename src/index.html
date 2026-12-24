@@ -433,6 +433,10 @@
                     <input id="jog-feed-rotary" class="field mono" inputmode="numeric" style="width: 96px; text-align: right">
                 </div>
                 <div class="setting-row">
+                    <span class="grow"><span style="display: block">Hold to jog</span><span class="label">Grbl only. Hold an arrow to move until you let go; a tap still moves one step. If the connection drops while you hold, the machine stops within half a second of travel.</span></span>
+                    <button id="jog-continuous" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Hold to jog"></button>
+                </div>
+                <div class="setting-row">
                     <span class="grow"><span style="display: block">Diagonal jog buttons</span><span class="label">Move X and Y at once. Watch both axes when you use them.</span></span>
                     <button id="jog-diagonals" type="button" class="toggle" role="switch" aria-checked="false" aria-label="Diagonal jog buttons"></button>
                 </div>
