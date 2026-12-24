@@ -34,16 +34,18 @@
 
 import { canDo, PROBE_KINDS, SLOW_SEARCH_MARGIN } from './profiles.js';
 import { displayUnit, unitText } from './units.js';
+import { mark, t } from '../i18n.js';
 
 /** Work coordinate systems and their P number for G10. */
 const WCS_NUMBER = Object.freeze({ G54: 1, G55: 2, G56: 3, G57: 4, G58: 5, G59: 6 });
 
 /** Edges of the stock and the direction the probe moves to reach each. */
 export const EDGES = Object.freeze({
-    left: { axis: 'X', dir: 1, label: 'Left edge (X min)' },
-    right: { axis: 'X', dir: -1, label: 'Right edge (X max)' },
-    front: { axis: 'Y', dir: 1, label: 'Front edge (Y min)' },
-    back: { axis: 'Y', dir: -1, label: 'Back edge (Y max)' },
+    // label: with its axis; short: for a button; the: inside a sentence.
+    left: { axis: 'X', dir: 1, label: mark('Left edge (X min)'), short: mark('Left edge'), the: mark('the left edge') },
+    right: { axis: 'X', dir: -1, label: mark('Right edge (X max)'), short: mark('Right edge'), the: mark('the right edge') },
+    front: { axis: 'Y', dir: 1, label: mark('Front edge (Y min)'), short: mark('Front edge'), the: mark('the front edge') },
+    back: { axis: 'Y', dir: -1, label: mark('Back edge (Y max)'), short: mark('Back edge'), the: mark('the back edge') },
 });
 
 /**
@@ -51,18 +53,19 @@ export const EDGES = Object.freeze({
  * the corner. From inside a pocket the probe moves the other way.
  */
 export const CORNERS = Object.freeze({
-    'front-left': { dirX: 1, dirY: 1, label: 'Front left' },
-    'front-right': { dirX: -1, dirY: 1, label: 'Front right' },
-    'back-left': { dirX: 1, dirY: -1, label: 'Back left' },
-    'back-right': { dirX: -1, dirY: -1, label: 'Back right' },
+    // label: for a button; the, pocket: inside a sentence.
+    'front-left': { dirX: 1, dirY: 1, label: mark('Front left'), the: mark('the front left corner'), pocket: mark('the front left corner of the pocket') },
+    'front-right': { dirX: -1, dirY: 1, label: mark('Front right'), the: mark('the front right corner'), pocket: mark('the front right corner of the pocket') },
+    'back-left': { dirX: 1, dirY: -1, label: mark('Back left'), the: mark('the back left corner'), pocket: mark('the back left corner of the pocket') },
+    'back-right': { dirX: -1, dirY: -1, label: mark('Back right'), the: mark('the back right corner'), pocket: mark('the back right corner of the pocket') },
 });
 
 /** What each operation is called. */
 export const OPERATION_LABELS = Object.freeze({
-    z: 'Z surface',
-    edge: 'Edge',
-    corner: 'Corner',
-    bore: 'Bore center',
+    z: mark('Z surface'),
+    edge: mark('Edge'),
+    corner: mark('Corner'),
+    bore: mark('Bore center'),
 });
 
 const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
@@ -95,23 +98,23 @@ export function contactRadius(profile, params = {}) {
  * @param dir - 1 or -1, the direction toward the face
  * @param search - how far to look for the face, mm
  * @param name - the name the contact position is stored under
- * @param t - the text helpers from unitText()
+ * @param u - the text helpers from unitText()
  */
-function touch(steps, profile, axis, dir, search, name, t) {
+function touch(steps, profile, axis, dir, search, name, u) {
     steps.push({
         kind: 'probe', axis, distance: dir * search, feed: profile.fastFeed,
-        say: `Probe ${axis}${dir > 0 ? '+' : '−'} up to ${t.len(search)} at ${t.feed(profile.fastFeed)}`,
+        say: t('Probe {{direction}} up to {{distance}} at {{feed}}', { direction: `${axis}${dir > 0 ? '+' : '−'}`, distance: u.len(search), feed: u.feed(profile.fastFeed) }),
     });
     steps.push({
         kind: 'move', axis, distance: -dir * profile.release, feed: null,
-        say: `Back off ${t.len(profile.release)}`,
+        say: t('Back off {{distance}}', { distance: u.len(profile.release) }),
     });
     pause(steps, profile);
     steps.push({
         kind: 'probe', axis, distance: dir * (profile.release + SLOW_SEARCH_MARGIN), feed: profile.slowFeed,
-        say: `Probe again slowly at ${t.feed(profile.slowFeed)}`,
+        say: t('Probe again slowly at {{feed}}', { feed: u.feed(profile.slowFeed) }),
     });
-    steps.push({ kind: 'store', name, axis, say: `Keep the ${axis} contact as ${name}` });
+    steps.push({ kind: 'store', name, axis, say: t('Keep the {{axis}} contact as {{name}}', { axis, name }) });
 }
 
 /**
@@ -143,7 +146,7 @@ export function searchWithMargin(distance) {
  */
 function pause(steps, profile) {
     if (profile.pause > 0) {
-        steps.push({ kind: 'dwell', seconds: profile.pause, say: `Wait ${fmt(profile.pause)} s` });
+        steps.push({ kind: 'dwell', seconds: profile.pause, say: t('Wait {{seconds}} s', { seconds: fmt(profile.pause) }) });
     }
 }
 
@@ -153,15 +156,17 @@ function pause(steps, profile) {
  * @param axis - the axis letter
  * @param distance - signed distance in mm
  * @param feed - feed in mm/min, or null for a rapid
- * @param t - the text helpers from unitText()
+ * @param u - the text helpers from unitText()
  */
-function move(steps, axis, distance, feed, t) {
+function move(steps, axis, distance, feed, u) {
     if (Math.abs(distance) < 0.0005) {
         return;
     }
     steps.push({
         kind: 'move', axis, distance, feed,
-        say: `Move ${axis} ${t.signedLen(distance)}${feed ? ` at ${t.feed(feed)}` : ''}`,
+        say: feed
+            ? t('Move {{axis}} {{distance}} at {{feed}}', { axis, distance: u.signedLen(distance), feed: u.feed(feed) })
+            : t('Move {{axis}} {{distance}}', { axis, distance: u.signedLen(distance) }),
     });
 }
 
@@ -185,15 +190,15 @@ function move(steps, axis, distance, feed, t) {
  * @param name - the stored contact
  * @param dir - 1 or -1, the direction the probe moved toward the face
  * @param distance - the retract, mm
- * @param t - the text helpers from unitText()
+ * @param u - the text helpers from unitText()
  */
-function retractFrom(steps, axis, name, dir, distance, t) {
+function retractFrom(steps, axis, name, dir, distance, u) {
     if (!(distance > 0)) {
         return;
     }
     steps.push({
         kind: 'goto', axis, expr: `$${name}${dir > 0 ? '-' : '+'}${fmt(distance)}`,
-        say: `Move ${axis} to ${t.len(distance)} from the touch`,
+        say: t('Move {{axis}} to {{distance}} from the touch', { axis, distance: u.len(distance) }),
     });
 }
 
@@ -207,7 +212,7 @@ function retractFrom(steps, axis, name, dir, distance, t) {
 function setOrigin(steps, wcs, values, words) {
     steps.push({
         kind: 'origin', wcs, values,
-        say: `Set ${wcs} ${Object.keys(values).map((axis) => `${axis}0`).join(' ')} at ${words}`,
+        say: t('Set {{wcs}} {{zeros}} at {{where}}', { wcs, zeros: Object.keys(values).map((axis) => `${axis}0`).join(' '), where: words }),
     });
 }
 
@@ -215,41 +220,41 @@ function setOrigin(steps, wcs, values, words) {
  * The operations. Each has `validate(profile, params)` returning a list of
  * problems (empty when it can run) and `build(profile, params)` returning
  * { steps, measures }, where measures are values worth showing after the run:
- * [{ label, expr }]. `t` holds the text helpers for the display unit.
+ * [{ label, expr }]. `u` holds the text helpers for the display unit.
  */
 const OPERATIONS = {
     z: {
         validate: () => [],
-        build(profile, params, t) {
+        build(profile, params, u) {
             const steps = [];
-            touch(steps, profile, 'Z', -1, profile.search, 'zc', t);
+            touch(steps, profile, 'Z', -1, profile.search, 'zc', u);
             const thickness = profile.kind === 'plate' ? profile.thickness : 0;
             const surface = thickness ? `$zc-${fmt(thickness)}` : '$zc';
             if (params.setOrigin !== false) {
                 setOrigin(steps, params.wcs, { Z: surface },
-                    thickness ? `the surface, ${t.len(thickness)} below the contact` : 'the contact');
+                    thickness ? t('the surface, {{thickness}} below the contact', { thickness: u.len(thickness) }) : t('the contact'));
             }
             // Lift clear, so a plate can be taken away.
-            retractFrom(steps, 'Z', 'zc', -1, profile.retract, t);
-            return { steps, measures: [{ label: 'Surface Z (machine)', expr: surface }] };
+            retractFrom(steps, 'Z', 'zc', -1, profile.retract, u);
+            return { steps, measures: [{ label: t('Surface Z (machine)'), expr: surface }] };
         },
     },
 
     edge: {
         validate(profile, params) {
-            return EDGES[params.edge] ? [] : ['Choose an edge.'];
+            return EDGES[params.edge] ? [] : [t('Choose an edge.')];
         },
-        build(profile, params, t) {
-            const { axis, dir, label } = EDGES[params.edge];
+        build(profile, params, u) {
+            const { axis, dir } = EDGES[params.edge];
             const steps = [];
-            touch(steps, profile, axis, dir, profile.search, 'ec', t);
+            touch(steps, profile, axis, dir, profile.search, 'ec', u);
             const offset = contactRadius(profile, params) + (profile.kind === 'plate' ? profile.wall : 0);
             const face = offset ? `$ec${dir > 0 ? '+' : '-'}${fmt(offset)}` : '$ec';
             if (params.setOrigin !== false) {
-                setOrigin(steps, params.wcs, { [axis]: face }, `the ${label.toLowerCase()}`);
+                setOrigin(steps, params.wcs, { [axis]: face }, t(EDGES[params.edge].the));
             }
-            retractFrom(steps, axis, 'ec', dir, profile.retract, t);
-            return { steps, measures: [{ label: `${label} (machine ${axis})`, expr: face }] };
+            retractFrom(steps, axis, 'ec', dir, profile.retract, u);
+            return { steps, measures: [{ label: t('{{edge}} (machine {{axis}})', { edge: t(EDGES[params.edge].short), axis }), expr: face }] };
         },
     },
 
@@ -257,17 +262,17 @@ const OPERATIONS = {
         validate(profile, params) {
             const problems = [];
             if (!CORNERS[params.corner]) {
-                problems.push('Choose a corner.');
+                problems.push(t('Choose a corner.'));
             }
             if (!params.inside && !(Number(params.offset) > 0)) {
-                problems.push('Set how far to move along the stock before probing.');
+                problems.push(t('Set how far to move along the stock before probing.'));
             }
             if (params.inside && !(Number(params.pocketSize) > 0)) {
-                problems.push('Set about how wide the pocket is.');
+                problems.push(t('Set about how wide the pocket is.'));
             }
             return problems;
         },
-        build(profile, params, t) {
+        build(profile, params, u) {
             const corner = CORNERS[params.corner];
             const sign = params.inside ? -1 : 1;
             const dirX = sign * corner.dirX;
@@ -281,23 +286,23 @@ const OPERATIONS = {
                 // Inside a pocket: both walls are straight ahead, each at most
                 // the pocket's width away from anywhere inside it.
                 const search = searchWithMargin(Number(params.pocketSize));
-                touch(steps, profile, 'X', dirX, search, 'cx', t);
-                retractFrom(steps, 'X', 'cx', dirX, backOff, t);
+                touch(steps, profile, 'X', dirX, search, 'cx', u);
+                retractFrom(steps, 'X', 'cx', dirX, backOff, u);
                 pause(steps, profile);
-                touch(steps, profile, 'Y', dirY, search, 'cy', t);
-                retractFrom(steps, 'Y', 'cy', dirY, profile.retract, t);
+                touch(steps, profile, 'Y', dirY, search, 'cy', u);
+                retractFrom(steps, 'Y', 'cy', dirY, profile.retract, u);
             } else {
                 // Outside, from beyond the corner: slide along the side of the
                 // stock before probing each face, and back again, so the probe
                 // passes the corner in clear air.
                 const offset = Number(params.offset);
-                move(steps, 'Y', dirY * offset, profile.moveFeed, t);
-                touch(steps, profile, 'X', dirX, profile.search, 'cx', t);
-                retractFrom(steps, 'X', 'cx', dirX, backOff, t);
-                move(steps, 'Y', -dirY * offset, profile.moveFeed, t);
-                move(steps, 'X', dirX * (backOff + offset), profile.moveFeed, t);
-                touch(steps, profile, 'Y', dirY, profile.search, 'cy', t);
-                retractFrom(steps, 'Y', 'cy', dirY, profile.retract, t);
+                move(steps, 'Y', dirY * offset, profile.moveFeed, u);
+                touch(steps, profile, 'X', dirX, profile.search, 'cx', u);
+                retractFrom(steps, 'X', 'cx', dirX, backOff, u);
+                move(steps, 'Y', -dirY * offset, profile.moveFeed, u);
+                move(steps, 'X', dirX * (backOff + offset), profile.moveFeed, u);
+                touch(steps, profile, 'Y', dirY, profile.search, 'cy', u);
+                retractFrom(steps, 'Y', 'cy', dirY, profile.retract, u);
             }
             const r = contactRadius(profile, params);
             const face = (name, dir) => (r ? `$${name}${dir > 0 ? '+' : '-'}${fmt(r)}` : `$${name}`);
@@ -305,21 +310,21 @@ const OPERATIONS = {
             const y = face('cy', dirY);
             if (params.setOrigin !== false) {
                 setOrigin(steps, params.wcs, { X: x, Y: y },
-                    `the ${corner.label.toLowerCase()} corner${params.inside ? ' of the pocket' : ''}`);
+                    t(params.inside ? corner.pocket : corner.the));
             }
-            return { steps, measures: [{ label: 'Corner X (machine)', expr: x }, { label: 'Corner Y (machine)', expr: y }] };
+            return { steps, measures: [{ label: t('Corner X (machine)'), expr: x }, { label: t('Corner Y (machine)'), expr: y }] };
         },
     },
 
     bore: {
         validate(profile, params) {
-            const problems = ['X', 'Y', 'XY'].includes(params.axes) ? [] : ['Choose X, Y or both.'];
+            const problems = ['X', 'Y', 'XY'].includes(params.axes) ? [] : [t('Choose X, Y or both.')];
             if (!(Number(params.diameter) > 0)) {
-                problems.push('Set about how large the hole is.');
+                problems.push(t('Set about how large the hole is.'));
             }
             return problems;
         },
-        build(profile, params, t) {
+        build(profile, params, u) {
             const steps = [];
             const measures = [];
             const center = {};
@@ -331,19 +336,19 @@ const OPERATIONS = {
                 // away. Then across the hole to the other one, at most the
                 // diameter from the first contact. The middle of any chord is
                 // the center in that axis, so starting off center is fine.
-                touch(steps, profile, axis, -1, searchWithMargin(diameter / 2), `${a}m`, t);
-                move(steps, axis, profile.release, null, t);
+                touch(steps, profile, axis, -1, searchWithMargin(diameter / 2), `${a}m`, u);
+                move(steps, axis, profile.release, null, u);
                 pause(steps, profile);
-                touch(steps, profile, axis, 1, searchWithMargin(diameter), `${a}p`, t);
+                touch(steps, profile, axis, 1, searchWithMargin(diameter), `${a}p`, u);
                 center[axis] = `($${a}m+$${a}p)/2`;
-                steps.push({ kind: 'goto', axis, expr: center[axis], say: `Move to the middle in ${axis}` });
+                steps.push({ kind: 'goto', axis, expr: center[axis], say: t('Move to the middle in {{axis}}', { axis }) });
                 const measured = `$${a}p-$${a}m${tip ? `+${fmt(tip)}` : ''}`;
-                measures.push({ label: `Center ${axis} (machine)`, expr: center[axis] });
-                measures.push({ label: `Diameter in ${axis}`, expr: measured });
-                measures.push({ label: `Off the expected ${t.len(diameter)}, in ${axis}`, expr: `${measured}-${fmt(diameter)}` });
+                measures.push({ label: t('Center {{axis}} (machine)', { axis }), expr: center[axis] });
+                measures.push({ label: t('Diameter in {{axis}}', { axis }), expr: measured });
+                measures.push({ label: t('Off the expected {{diameter}}, in {{axis}}', { diameter: u.len(diameter), axis }), expr: `${measured}-${fmt(diameter)}` });
             }
             if (params.setOrigin) {
-                setOrigin(steps, params.wcs, center, 'the center');
+                setOrigin(steps, params.wcs, center, t('the center'));
             }
             return { steps, measures };
         },
@@ -360,20 +365,20 @@ const OPERATIONS = {
 export function validate(operation, profile, params = {}) {
     const op = OPERATIONS[operation];
     if (!op) {
-        return ['Choose an operation.'];
+        return [t('Choose an operation.')];
     }
     if (!profile) {
-        return ['Choose a probe.'];
+        return [t('Choose a probe.')];
     }
     if (!canDo(profile, operation)) {
-        return [`${profile.name} (${PROBE_KINDS[profile.kind].toLowerCase()}) is not set up for ${OPERATION_LABELS[operation].toLowerCase()}.`];
+        return [t('{{name}} ({{kind}}) is not set up for {{operation}}.', { name: profile.name, kind: t(PROBE_KINDS[profile.kind]), operation: t(OPERATION_LABELS[operation]) })];
     }
     const problems = [];
     if (!WCS_NUMBER[params.wcs]) {
-        problems.push('Choose a work offset (G54 to G59).');
+        problems.push(t('Choose a work offset (G54 to G59).'));
     }
     if (!(profile.release > 0)) {
-        problems.push('The probe needs a release distance above 0, to back off between the two passes.');
+        problems.push(t('The probe needs a release distance above 0, to back off between the two passes.'));
     }
     return problems.concat(op.validate(profile, params));
 }
@@ -393,8 +398,8 @@ export function buildPlan(operation, profile, params = {}) {
     if (problems.length) {
         return { operation, wcs: params.wcs, steps: [], measures: [], problems };
     }
-    const t = unitText(displayUnit(params.units));
-    const { steps, measures } = OPERATIONS[operation].build(profile, params, t);
+    const u = unitText(displayUnit(params.units));
+    const { steps, measures } = OPERATIONS[operation].build(profile, params, u);
     return { operation, wcs: params.wcs, steps, measures, problems };
 }
 

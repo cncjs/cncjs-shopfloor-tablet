@@ -10,11 +10,12 @@ import { $, $$, el } from '../dom.js';
 import { PROBE_KINDS, SWITCH_TYPES, defaultProfile, defaultRelease, kindOperations, normalizeProfile } from '../probe/profiles.js';
 import { OPERATION_LABELS } from '../probe/operations.js';
 import { displayUnit, feedNumber, fromDisplay, lengthNumber, toDisplay, unitText } from '../probe/units.js';
+import { t, mark } from '../i18n.js';
 
 const KIND_HINTS = {
-    plate: 'Touches the tool in the spindle: for Z, and for an edge with the plate against the side of the stock.',
-    probe3d: 'A touch probe in the spindle: Z, edges, corners and bores.',
-    needle: 'A thin insulated needle for tight spots; works only on metal (conductive) workpieces.',
+    plate: mark('Touches the tool in the spindle: for Z, and for an edge with the plate against the side of the stock.'),
+    probe3d: mark('A touch probe in the spindle: Z, edges, corners and bores.'),
+    needle: mark('A thin insulated needle for tight spots; works only on metal (conductive) workpieces.'),
 };
 
 /** What each number field holds: a length, a feed (per minute) or seconds. */
@@ -48,12 +49,12 @@ function fieldText(key, value, unit) {
  * @return e.g. 'Touch plate or block · 20 mm thick · Z surface, Edge'
  */
 export function describeProfile(profile, unit = 'mm') {
-    const t = unitText(unit);
+    const u = unitText(unit);
     const size = profile.kind === 'plate'
-        ? `${t.len(profile.thickness)} thick`
-        : `tip ${t.len(profile.tipDiameter)}`;
-    const ops = profile.operations.map((op) => OPERATION_LABELS[op]).join(', ') || 'no operations';
-    return `${PROBE_KINDS[profile.kind]} · ${size} · ${ops}`;
+        ? t('{{thickness}} thick', { thickness: u.len(profile.thickness) })
+        : t('tip {{diameter}}', { diameter: u.len(profile.tipDiameter) });
+    const ops = profile.operations.map((op) => t(OPERATION_LABELS[op])).join(', ') || t('no operations');
+    return `${t(PROBE_KINDS[profile.kind])} · ${size} · ${ops}`;
 }
 
 /**
@@ -76,24 +77,24 @@ export function readProfileForm(draft, text, unit = 'mm') {
             return;
         }
         if (raw === '' || !Number.isFinite(n) || n < 0 || (positive && n === 0)) {
-            problems.push(`${label} must be a number${positive ? ' above 0' : ' of 0 or more'}.`);
+            problems.push(positive ? t('{{field}} must be a number above 0.', { field: label }) : t('{{field}} must be a number of 0 or more.', { field: label }));
             return;
         }
         values[key] = FIELD_UNITS[key] === 'seconds' ? n : fromDisplay(n, unit);
     };
     const plate = draft.kind === 'plate';
-    read('thickness', 'Plate thickness', { needed: plate });
-    read('wall', 'Side wall', { needed: plate });
-    read('tipDiameter', 'Tip diameter', { needed: !plate });
-    read('fastFeed', 'Feed', { positive: true });
-    read('search', 'Search distance', { positive: true });
-    read('release', 'Release distance', { positive: true });
-    read('pause', 'Pause');
-    read('retract', 'Retract');
-    read('moveFeed', 'Move feed', { positive: true, needed: draft.operations.includes('corner') });
-    read('slowFeed', 'Slow feed', { positive: true });
+    read('thickness', t('Plate thickness'), { needed: plate });
+    read('wall', t('Side wall'), { needed: plate });
+    read('tipDiameter', t('Tip diameter'), { needed: !plate });
+    read('fastFeed', t('Feed'), { positive: true });
+    read('search', t('Search distance'), { positive: true });
+    read('release', t('Release distance'), { positive: true });
+    read('pause', t('Pause'));
+    read('retract', t('Retract'));
+    read('moveFeed', t('Move feed'), { positive: true, needed: draft.operations.includes('corner') });
+    read('slowFeed', t('Slow feed'), { positive: true });
     if (!draft.operations.length) {
-        problems.push('Choose at least one use.');
+        problems.push(t('Choose at least one use.'));
     }
     if (problems.length) {
         return { profile: null, problems };
@@ -162,14 +163,14 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
      */
     function renderList(profiles) {
         if (!profiles.length) {
-            list.replaceChildren(el('p', { class: 'label', style: 'margin: 0' }, 'No probes set up yet.'));
+            list.replaceChildren(el('p', { class: 'label', style: 'margin: 0' }, t('No probes set up yet.')));
             return;
         }
         list.replaceChildren(...profiles.map((profile) => el('div', { class: 'probe-profile-row' },
             el('span', { class: 'grow' },
                 el('span', { class: 'name' }, profile.name),
                 el('span', { class: 'label' }, describeProfile(profile, machineUnit()))),
-            el('button', { type: 'button', class: 'btn small', onclick: () => openEditor(profile) }, 'Edit'))));
+            el('button', { type: 'button', class: 'btn small', onclick: () => openEditor(profile) }, t('Edit')))));
     }
 
     /**
@@ -189,7 +190,7 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
             await store.load();
             showMessage('');
         } catch (err) {
-            showMessage(`Could not read the probes from the cncjs server: ${err.message}`);
+            showMessage(t('Could not read the probes from the cncjs server: {{message}}', { message: err.message }));
         }
     }
 
@@ -201,9 +202,9 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
             type: 'button',
             'aria-pressed': draft.kind === kind ? 'true' : 'false',
             onclick: () => changeKind(kind),
-        }, label)));
-        kindHint.textContent = KIND_HINTS[draft.kind];
-        nameInput.placeholder = PROBE_KINDS[draft.kind];
+        }, t(label))));
+        kindHint.textContent = t(KIND_HINTS[draft.kind]);
+        nameInput.placeholder = t(PROBE_KINDS[draft.kind]);
         opsBox.replaceChildren(...kindOperations(draft.kind).map((op) => el('button', {
             type: 'button',
             class: 'btn small',
@@ -214,7 +215,7 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
                     : kindOperations(draft.kind).filter((o) => o === op || draft.operations.includes(o));
                 renderEditor();
             },
-        }, OPERATION_LABELS[op])));
+        }, t(OPERATION_LABELS[op]))));
         inputSeg.replaceChildren(...Object.entries(SWITCH_TYPES).map(([value, label]) => el('button', {
             type: 'button',
             'aria-pressed': draft.switchType === value ? 'true' : 'false',
@@ -222,7 +223,7 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
                 draft.switchType = value;
                 renderEditor();
             },
-        }, label)));
+        }, t(label))));
         for (const [key, button] of Object.entries(switches)) {
             button.setAttribute('aria-checked', draft[key] ? 'true' : 'false');
         }
@@ -294,7 +295,7 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
         for (const node of $$('[data-unit]', dialog)) {
             node.textContent = node.dataset.unit === 'feed' ? `${unit}/min` : unit;
         }
-        title.textContent = isNew ? 'Add a probe' : 'Change probe';
+        title.textContent = isNew ? t('Add a probe') : t('Change probe');
         nameInput.value = isNew ? '' : draft.name;
         fillInputs();
         deleteButton.hidden = isNew;
@@ -321,7 +322,7 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
             await store.save(profile);
             dialog.close('saved');
         } catch (err) {
-            errorBox.textContent = `Could not save on the cncjs server: ${err.message}`;
+            errorBox.textContent = t('Could not save on the cncjs server: {{message}}', { message: err.message });
             errorBox.hidden = false;
         } finally {
             saveButton.disabled = false;
@@ -349,9 +350,9 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
     saveButton.addEventListener('click', save);
     deleteButton.addEventListener('click', async () => {
         const ok = await confirm.ask({
-            title: `Delete ${draft.name}?`,
-            message: 'The probe is removed for every device. Saved probing settings that use it stop working.',
-            confirmLabel: 'Delete',
+            title: t('Delete {{name}}?', { name: draft.name }),
+            message: t('The probe is removed for every device. Saved probing settings that use it stop working.'),
+            confirmLabel: t('Delete'),
         });
         if (!ok) {
             return;
@@ -360,7 +361,7 @@ export function mountProbeProfiles({ store, confirm, router, model, root = docum
             await store.remove(draft.id);
             dialog.close('deleted');
         } catch (err) {
-            errorBox.textContent = `Could not delete on the cncjs server: ${err.message}`;
+            errorBox.textContent = t('Could not delete on the cncjs server: {{message}}', { message: err.message });
             errorBox.hidden = false;
         }
     });

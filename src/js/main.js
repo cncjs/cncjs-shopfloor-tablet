@@ -6,6 +6,7 @@ import { createModel } from './model.js';
 import { CncConnection } from './connection.js';
 import { signIn, loginUrl, apiRequest } from './session.js';
 import { createSettings } from './settings.js';
+import { initLanguage, t, translatePage } from './i18n.js';
 import { applyPositionColors } from './position-colors.js';
 import { createColorMode } from './color-mode.js';
 import { createRouter } from './router.js';
@@ -58,6 +59,9 @@ async function boot() {
     registerServiceWorker(window);
     const installer = createInstaller(window);
     const settings = createSettings();
+    // The language first: the page's own texts are translated before the views add theirs.
+    await initLanguage({ setting: settings.get().language, win: window });
+    translatePage(document.body);
     const fullscreen = createFullscreen({ settings, doc: document });
     const model = createModel();
     const router = createRouter({ win: window });
@@ -67,7 +71,7 @@ async function boot() {
     applyPositionColors(settings);
 
     if (typeof window.io !== 'function') {
-        showFatal('The cncjs server did not provide Socket.IO. Open this page from the cncjs server, e.g. http://cnc-pi:8000/tablet/.');
+        showFatal(t('The cncjs server did not provide Socket.IO. Open this page from the cncjs server, e.g. http://cnc-pi:8000/tablet/.'));
         return;
     }
 
@@ -78,7 +82,7 @@ async function boot() {
             window.location.replace(loginUrl());
             return;
         }
-        showFatal('Cannot reach the cncjs server. Check that cncjs is running, then reload this page.');
+        showFatal(t('Cannot reach the cncjs server. Check that cncjs is running, then reload this page.'));
         return;
     }
 

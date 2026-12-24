@@ -16,6 +16,8 @@
  * travel dashed --border, work origin --warn, tool --danger.
  */
 
+import { t } from '../i18n.js';
+
 /** Without a program, the view shows at least this many mm around the origin and the tool. */
 const MIN_EMPTY_SIZE = 150;
 
@@ -242,7 +244,7 @@ export function createToolpathView(canvas, { win = globalThis.window } = {}) {
                 ctx.fillStyle = colors.text;
                 ctx.font = `${14 * ratio}px system-ui, sans-serif`;
                 ctx.textAlign = 'center';
-                ctx.fillText('No moves to draw', canvas.width / 2, canvas.height / 2);
+                ctx.fillText(t('No moves to draw'), canvas.width / 2, canvas.height / 2);
             }
             return;
         }

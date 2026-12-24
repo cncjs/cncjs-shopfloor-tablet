@@ -10,6 +10,7 @@
 import { $ } from '../dom.js';
 import { ACTIVE_STATE } from '../controller-state.js';
 import { shortPortLabel } from '../ports.js';
+import { t } from '../i18n.js';
 
 /**
  * @brief Works out the text and color of the state pill.
@@ -20,29 +21,49 @@ import { shortPortLabel } from '../ports.js';
  */
 export function describeStatus(server, connection, machine) {
     if (connection.status === 'restoring') {
-        return { text: 'Reconnecting', tone: 'warn' };
+        return { text: t('Reconnecting'), tone: 'warn' };
     }
     if (server.status !== 'connected') {
-        return server.status === 'connecting' ? { text: 'Connecting', tone: 'muted' } : { text: 'No server', tone: 'danger' };
+        return server.status === 'connecting' ? { text: t('Connecting'), tone: 'muted' } : { text: t('No server'), tone: 'danger' };
     }
     if (connection.status === 'opening') {
-        return { text: 'Connecting', tone: 'muted' };
+        return { text: t('Connecting'), tone: 'muted' };
     }
     if (connection.status !== 'open') {
-        return connection.lost ? { text: 'Connection lost', tone: 'danger' } : { text: 'Offline', tone: 'muted' };
+        return connection.lost ? { text: t('Connection lost'), tone: 'danger' } : { text: t('Offline'), tone: 'muted' };
     }
     switch (machine.activeState) {
     case ACTIVE_STATE.ALARM:
-        return { text: 'Alarm', tone: 'danger' };
+        return { text: stateName(machine.activeState), tone: 'danger' };
     case ACTIVE_STATE.HOLD:
     case ACTIVE_STATE.DOOR:
-        return { text: machine.activeState, tone: 'warn' };
+        return { text: stateName(machine.activeState), tone: 'warn' };
     case ACTIVE_STATE.SLEEP:
-        return { text: 'Sleep', tone: 'muted' };
+        return { text: stateName(machine.activeState), tone: 'muted' };
     case ACTIVE_STATE.UNKNOWN:
-        return { text: 'Connected', tone: 'ok' };
+        return { text: t('Connected'), tone: 'ok' };
     default:
-        return { text: machine.activeState, tone: 'ok' };
+        return { text: stateName(machine.activeState), tone: 'ok' };
+    }
+}
+
+/**
+ * @brief Names a machine state in the current language.
+ * @param state - Grbl's state name, e.g. 'Idle'
+ * @return the translated name, or the state as reported when it is not a known one
+ */
+export function stateName(state) {
+    switch (state) {
+    case 'Idle': return t('Idle');
+    case 'Run': return t('Run');
+    case 'Hold': return t('Hold');
+    case 'Jog': return t('Jog');
+    case 'Alarm': return t('Alarm');
+    case 'Door': return t('Door');
+    case 'Check': return t('Check');
+    case 'Home': return t('Home');
+    case 'Sleep': return t('Sleep');
+    default: return state;
     }
 }
 
@@ -77,35 +98,35 @@ export function describeNotice(connection, machine, workflow) {
     }
     if (workflow.state === 'running') {
         return {
-            text: 'Job running, controls locked',
-            detail: 'Jogging, zeroing and other commands are locked while the job runs.',
+            text: t('Job running, controls locked'),
+            detail: t('Jogging, zeroing and other commands are locked while the job runs.'),
             tone: 'muted'
         };
     }
     if (workflow.state === 'paused') {
         return {
-            text: 'Job paused, controls locked',
-            detail: 'Locked while the job is paused, so nothing runs in the middle of the program when it resumes.',
+            text: t('Job paused, controls locked'),
+            detail: t('Locked while the job is paused, so nothing runs in the middle of the program when it resumes.'),
             tone: 'warn'
         };
     }
     switch (machine.activeState) {
     case ACTIVE_STATE.ALARM:
         return {
-            text: 'Home, or unlock',
-            detail: 'The machine is in alarm. Home it, or unlock it if you are sure of its position.',
+            text: t('Home, or unlock'),
+            detail: t('The machine is in alarm. Home it, or unlock it if you are sure of its position.'),
             tone: 'danger'
         };
     case ACTIVE_STATE.HOLD:
         return {
-            text: 'Resume or reset',
-            detail: 'Stopped by a feed hold. Resume continues; Reset cancels what was running.',
+            text: t('Resume or reset'),
+            detail: t('Stopped by a feed hold. Resume continues; Reset cancels what was running.'),
             tone: 'warn'
         };
     case ACTIVE_STATE.DOOR:
         return {
-            text: 'Close the door, then resume',
-            detail: 'The safety door is open. Close it, then press Resume; Reset cancels what was running.',
+            text: t('Close the door, then resume'),
+            detail: t('The safety door is open. Close it, then press Resume; Reset cancels what was running.'),
             tone: 'warn'
         };
     default:
@@ -188,7 +209,7 @@ function mountFullscreenButton(button, fullscreen, settings) {
     function render() {
         const on = fullscreen.isActive();
         button.setAttribute('aria-pressed', on ? 'true' : 'false');
-        button.title = on ? 'Leave full screen' : 'Full screen (stays on after switching apps)';
+        button.title = on ? t('Leave full screen') : t('Full screen (stays on after switching apps)');
         button.innerHTML = on ? LEAVE_ICON : ENTER_ICON;
     }
 

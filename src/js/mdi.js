@@ -7,57 +7,59 @@
  * the panel refuses them while a job runs or is paused.
  */
 
+import { t, mark } from './i18n.js';
+
 /** Grbl 1.1 alarm codes: a short title and what to do. */
 export const GRBL_ALARMS = Object.freeze({
-    1: ['Hard limit', 'A limit switch was hit. Position is likely lost: home before running a job.'],
-    2: ['Soft limit', 'A move would leave the machine travel. Position is kept; you can unlock.'],
-    3: ['Reset during motion', 'Grbl cannot guarantee the position. Home before running a job.'],
-    4: ['Probe fail', 'The probe was not in the expected state before the probe cycle started.'],
-    5: ['Probe fail', 'The probe did not make contact within the programmed travel.'],
-    6: ['Homing fail', 'The homing cycle was reset.'],
-    7: ['Homing fail', 'The safety door was opened during homing.'],
-    8: ['Homing fail', 'The limit switch did not clear when pulling off. Check the pull-off setting ($27) and the wiring.'],
-    9: ['Homing fail', 'The limit switch was not found within the search distance. Check the max travel ($130–$132) and the wiring.']
+    1: [mark('Hard limit'), mark('A limit switch was hit. Position is likely lost: home before running a job.')],
+    2: [mark('Soft limit'), mark('A move would leave the machine travel. Position is kept; you can unlock.')],
+    3: [mark('Reset during motion'), mark('Grbl cannot guarantee the position. Home before running a job.')],
+    4: [mark('Probe fail'), mark('The probe was not in the expected state before the probe cycle started.')],
+    5: [mark('Probe fail'), mark('The probe did not make contact within the programmed travel.')],
+    6: [mark('Homing fail'), mark('The homing cycle was reset.')],
+    7: [mark('Homing fail'), mark('The safety door was opened during homing.')],
+    8: [mark('Homing fail'), mark('The limit switch did not clear when pulling off. Check the pull-off setting ($27) and the wiring.')],
+    9: [mark('Homing fail'), mark('The limit switch was not found within the search distance. Check the max travel ($130–$132) and the wiring.')]
 });
 
 /** Grbl 1.1 error codes. */
 export const GRBL_ERRORS = Object.freeze({
-    1: 'A G-code word is missing its letter.',
-    2: 'A number is missing or not valid.',
-    3: 'Unknown $ command.',
-    4: 'A negative value was given where a positive one is needed.',
-    5: 'Homing is not enabled ($22).',
-    6: 'Step pulse time must be greater than 3 µs.',
-    7: 'EEPROM read failed; settings were restored to defaults.',
-    8: 'This $ command needs Grbl to be idle.',
-    9: 'G-code is locked out during an alarm or a jog.',
-    10: 'Soft limits need homing to be enabled.',
-    11: 'The line is too long.',
-    12: 'The value exceeds the maximum step rate.',
-    13: 'The safety door is open.',
-    14: 'The line is too long for EEPROM.',
-    15: 'The jog target exceeds the machine travel.',
-    16: 'Not a valid jog command.',
-    17: 'Laser mode needs PWM output.',
-    20: 'Unsupported or invalid G-code command.',
-    21: 'More than one command from the same modal group.',
-    22: 'Feed rate is not set.',
-    23: 'This command needs an integer value.',
-    24: 'Two commands in the line both need the axis words.',
-    25: 'A word is repeated in the line.',
-    26: 'The command needs axis words, but there are none.',
-    27: 'Line number out of range.',
-    28: 'The command is missing a P or L value.',
-    29: 'Only G54–G59 are supported.',
-    30: 'G53 needs G0 or G1 to be active.',
-    31: 'Axis words given while G80 (motion cancel) is active.',
-    32: 'The arc has no axis words in the selected plane.',
-    33: 'The motion target is invalid (impossible arc, or probe target is the current position).',
-    34: 'The radius arc could not be computed.',
-    35: 'The offset arc is missing I, J or K in the selected plane.',
-    36: 'Unused words left in the line.',
-    37: 'G43.1 can only offset the configured tool length axis.',
-    38: 'Tool number too large.'
+    1: mark('A G-code word is missing its letter.'),
+    2: mark('A number is missing or not valid.'),
+    3: mark('Unknown $ command.'),
+    4: mark('A negative value was given where a positive one is needed.'),
+    5: mark('Homing is not enabled ($22).'),
+    6: mark('Step pulse time must be greater than 3 µs.'),
+    7: mark('EEPROM read failed; settings were restored to defaults.'),
+    8: mark('This $ command needs Grbl to be idle.'),
+    9: mark('G-code is locked out during an alarm or a jog.'),
+    10: mark('Soft limits need homing to be enabled.'),
+    11: mark('The line is too long.'),
+    12: mark('The value exceeds the maximum step rate.'),
+    13: mark('The safety door is open.'),
+    14: mark('The line is too long for EEPROM.'),
+    15: mark('The jog target exceeds the machine travel.'),
+    16: mark('Not a valid jog command.'),
+    17: mark('Laser mode needs PWM output.'),
+    20: mark('Unsupported or invalid G-code command.'),
+    21: mark('More than one command from the same modal group.'),
+    22: mark('Feed rate is not set.'),
+    23: mark('This command needs an integer value.'),
+    24: mark('Two commands in the line both need the axis words.'),
+    25: mark('A word is repeated in the line.'),
+    26: mark('The command needs axis words, but there are none.'),
+    27: mark('Line number out of range.'),
+    28: mark('The command is missing a P or L value.'),
+    29: mark('Only G54–G59 are supported.'),
+    30: mark('G53 needs G0 or G1 to be active.'),
+    31: mark('Axis words given while G80 (motion cancel) is active.'),
+    32: mark('The arc has no axis words in the selected plane.'),
+    33: mark('The motion target is invalid (impossible arc, or probe target is the current position).'),
+    34: mark('The radius arc could not be computed.'),
+    35: mark('The offset arc is missing I, J or K in the selected plane.'),
+    36: mark('Unused words left in the line.'),
+    37: mark('G43.1 can only offset the configured tool length axis.'),
+    38: mark('Tool number too large.')
 });
 
 /**
@@ -78,12 +80,12 @@ export function describeLine({ dir, text }) {
     }
     let match = /^error:(\d+)/i.exec(trimmed);
     if (match) {
-        return { kind: 'error', text: trimmed, note: GRBL_ERRORS[Number(match[1])] || '' };
+        return { kind: 'error', text: trimmed, note: GRBL_ERRORS[Number(match[1])] ? t(GRBL_ERRORS[Number(match[1])]) : '' };
     }
     match = /^ALARM:(\d+)/i.exec(trimmed);
     if (match) {
         const alarm = GRBL_ALARMS[Number(match[1])];
-        return { kind: 'alarm', text: trimmed, note: alarm ? alarm[0] : '' };
+        return { kind: 'alarm', text: trimmed, note: alarm ? t(alarm[0]) : '' };
     }
     return { kind: 'info', text: trimmed, note: '' };
 }
@@ -111,9 +113,9 @@ export function lastAlarmCode(messages) {
 export function describeAlarm(code) {
     const alarm = GRBL_ALARMS[code];
     if (!alarm) {
-        return { title: 'Alarm', text: 'Home the machine, or unlock it if you are sure of its position.' };
+        return { title: t('Alarm'), text: t('Home the machine, or unlock it if you are sure of its position.') };
     }
-    return { title: `ALARM:${code} · ${alarm[0]}`, text: alarm[1] };
+    return { title: t('ALARM:{{code}} · {{value}}', { code, value: t(alarm[0]) }), text: t(alarm[1]) };
 }
 
 /**

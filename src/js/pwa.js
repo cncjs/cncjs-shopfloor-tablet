@@ -6,6 +6,8 @@
  * the browser; Settings explains why it cannot be installed there.
  */
 
+import { t } from './i18n.js';
+
 /**
  * @brief Registers the service worker that makes the app installable and shows the offline page.
  * @param win - the window
@@ -33,15 +35,15 @@ export function registerServiceWorker(win = globalThis.window) {
  */
 export function describeInstall({ installed, available, secure }) {
     if (installed) {
-        return { text: 'Installed. This is the app.', canPrompt: false };
+        return { text: t('Installed. This is the app.'), canPrompt: false };
     }
     if (!secure) {
-        return { text: 'Open this page over HTTPS to install it, e.g. through a reverse proxy such as Caddy.', canPrompt: false };
+        return { text: t('Open this page over HTTPS to install it, e.g. through a reverse proxy such as Caddy.'), canPrompt: false };
     }
     if (available) {
-        return { text: 'Adds this page to the home screen and opens it full screen, like an app.', canPrompt: true };
+        return { text: t('Adds this page to the home screen and opens it full screen, like an app.'), canPrompt: true };
     }
-    return { text: 'Use the browser menu: Install app, or Add to Home screen.', canPrompt: false };
+    return { text: t('Use the browser menu: Install app, or Add to Home screen.'), canPrompt: false };
 }
 
 /**

@@ -15,6 +15,7 @@ import {
 } from '../jog.js';
 import { calculatorWith, currentValue, press } from '../rpn.js';
 import { createContinuousJog, HOLD_DELAY_MS } from '../continuous-jog.js';
+import { t } from '../i18n.js';
 
 const AXES = ['X', 'Y', 'Z', 'A', 'B', 'C'];
 
@@ -70,7 +71,7 @@ export function parseJog(spec, step) {
  * @return the text
  */
 function listAxes(axes) {
-    return axes.length < 2 ? axes.join('') : `${axes.slice(0, -1).join(', ')} and ${axes[axes.length - 1]}`;
+    return axes.length < 2 ? axes.join('') : t('{{first}} and {{last}}', { first: axes.slice(0, -1).join(', '), last: axes[axes.length - 1] });
 }
 
 /**
@@ -97,11 +98,11 @@ function listPositions(axes, positions, units) {
  */
 export function zeroConfirmation({ axes, allAxes, positions, units, offset }) {
     const all = axes.length > 1 && axes.length === allAxes.length;
-    const names = all ? 'all axes' : listAxes(axes);
+    const names = all ? t('all axes') : listAxes(axes);
     return {
-        title: `Zero ${names}?`,
-        message: `Sets the work position of ${names} to 0 here (${offset}). Now: ${listPositions(axes, positions, units)}.`,
-        confirmLabel: all ? 'Zero all' : `Zero ${listAxes(axes)}`
+        title: t('Zero {{names}}?', { names }),
+        message: t('Sets the work position of {{names}} to 0 here ({{offset}}). Now: {{positions}}.', { names, offset, positions: listPositions(axes, positions, units) }),
+        confirmLabel: all ? t('Zero all') : t('Zero {{axes}}', { axes: listAxes(axes) })
     };
 }
 
@@ -114,9 +115,9 @@ export function zeroConfirmation({ axes, allAxes, positions, units, offset }) {
  */
 export function gotoConfirmation({ positions, units, offset }) {
     return {
-        title: 'Move to X0 Y0?',
-        message: `Moves at rapid speed to X0 Y0 in ${offset}, at the current Z height (Z ${formatPosition(positions.Z, units)} ${units}). Now at ${listPositions(['X', 'Y'], positions, units)}.`,
-        confirmLabel: 'Move'
+        title: t('Move to X0 Y0?'),
+        message: t('Moves at rapid speed to X0 Y0 in {{offset}}, at the current Z height (Z {{z}} {{units}}). Now at {{positions}}.', { offset, z: formatPosition(positions.Z, units), units, positions: listPositions(['X', 'Y'], positions, units) }),
+        confirmLabel: t('Move')
     };
 }
 
@@ -306,16 +307,16 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
             const valueButton = el('button', {
                 type: 'button',
                 class: 'dro-value',
-                'aria-label': `Set or go to ${axis}`,
-                title: `Set ${axis} or move to a ${axis} position`,
+                'aria-label': t('Set or go to {{axis}}', { axis }),
+                title: t('Set {{axis}} or move to a {{axis}} position', { axis }),
                 onclick: () => openDialog(axis)
             }, work, machinePos);
             const zeroButton = el('button', {
                 type: 'button',
                 class: 'btn',
-                title: `Set the ${axis} work position to 0 here`,
+                title: t('Set the {{axis}} work position to 0 here', { axis }),
                 onclick: () => zero([axis])
-            }, 'Zero');
+            }, t('Zero'));
             droCells[axis] = { work, machinePos, valueButton, zeroButton };
             return el('div', { class: 'dro-row' }, el('span', { class: 'dro-axis' }, axis), valueButton, zeroButton);
         }));
@@ -341,7 +342,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
             cells.work.textContent = formatPosition(toDisplayUnits(machine.wpos?.[key] ?? 0, u), u) + degree;
             cells.machinePos.textContent = machine.hasWorkPosition
                 ? `MPos ${formatPosition(toDisplayUnits(machine.mpos?.[key] ?? 0, u), u)}${degree}`
-                : 'Position';
+                : t('Position');
             cells.valueButton.disabled = !availability.canSet && !availability.canJog;
             cells.zeroButton.disabled = !availability.canSet;
         }
@@ -365,9 +366,10 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         const feedUnits = units === 'in' ? 'in/min' : 'mm/min';
         const feed = (mm) => (units === 'in' ? Math.round((mm / MM_PER_INCH) * 10) / 10 : mm);
         const rotary = shownAxes().filter(isRotary);
-        feedLabel.textContent = `Tap a position to set it or go to it. Jog feed ${feed(s.jogFeedXY)} ${feedUnits}, Z ${feed(s.jogFeedZ)} ${feedUnits}`
-            + (rotary.length ? `, ${rotary.join(', ')} ${s.jogFeedRotary}°/min.` : '.')
-            + (s.jogContinuous && current().type === 'Grbl' ? ' Hold an arrow to jog until you let go.' : '');
+        const feeds = `${feed(s.jogFeedXY)} ${feedUnits}, Z ${feed(s.jogFeedZ)} ${feedUnits}`
+            + (rotary.length ? `, ${rotary.join(', ')} ${s.jogFeedRotary}°/min` : '');
+        feedLabel.textContent = t('Tap a position to set it or go to it. Jog feed {{feeds}}.', { feeds })
+            + (s.jogContinuous && current().type === 'Grbl' ? ` ${t('Hold an arrow to jog until you let go.')}` : '');
         for (const button of diagonalButtons) {
             button.classList.toggle('invisible', !s.jogDiagonals);
         }
@@ -385,7 +387,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         columnRow.hidden = rotary.length === 0;
         columnSeg.replaceChildren(...['Z', ...rotary].map((value) => el('button', {
             type: 'button',
-            title: `The right-hand buttons jog ${value}`,
+            title: t('The right-hand buttons jog {{value}}', { value }),
             'aria-pressed': value === axis ? 'true' : 'false',
             onclick: () => settings.update({ jogColumnAxis: value })
         }, value)));
@@ -393,7 +395,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         rotaryStepSeg.replaceChildren(...s.rotarySteps.map((value) => el('button', {
             type: 'button',
             'aria-pressed': value === s.rotaryStep ? 'true' : 'false',
-            title: `Jog ${axis} by ${value}°`,
+            title: t('Jog {{axis}} by {{value}}°', { axis, value }),
             onclick: () => settings.update({ rotaryStep: value })
         }, `${value}°`)));
         const [plus, minus] = columnButtons;
@@ -409,9 +411,9 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
      */
     function renderUnits() {
         const { units, availability } = current();
-        unitsSeg.replaceChildren(...[['mm', 'Millimeters (G21)'], ['in', 'Inches (G20)']].map(([value, title]) => el('button', {
+        unitsSeg.replaceChildren(...[['mm', t('millimeters (G21)')], ['in', t('inches (G20)')]].map(([value, title]) => el('button', {
             type: 'button',
-            title: value === units ? `The controller works in ${title.toLowerCase()}` : `Switch the controller to ${title.toLowerCase()}`,
+            title: value === units ? t('The controller works in {{units}}', { units: title }) : t('Switch the controller to {{units}}', { units: title }),
             'aria-pressed': value === units ? 'true' : 'false',
             disabled: value !== units && !availability.canSet,
             onclick: () => {
@@ -571,7 +573,7 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     function renderCurrentText() {
         const u = axisUnits(dialogAxis, current().units);
         const value = formatPosition(workPosition(dialogAxis), u);
-        currentText.textContent = `Current ${dialogAxis}: ${u === 'deg' ? `${value}°` : `${value} ${unitLabel(u)}`} · ${current().wcs}`;
+        currentText.textContent = t('Current {{axis}}: {{value}}', { axis: dialogAxis, value: u === 'deg' ? `${value}°` : `${value} ${unitLabel(u)}` }) + ` · ${current().wcs}`;
     }
 
     /**
@@ -590,8 +592,8 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         calcStack.textContent = below !== undefined ? `y  ${below}` : '';
         const value = currentValue(calc);
         calcEntry.textContent = calc.entry !== '' ? calc.entry : (Number.isFinite(value) ? String(value) : '0');
-        setHereButton.textContent = `Set ${dialogAxis} here`;
-        goToButton.textContent = `Go to ${dialogAxis}`;
+        setHereButton.textContent = t('Set {{axis}} here', { axis: dialogAxis });
+        goToButton.textContent = t('Go to {{axis}}', { axis: dialogAxis });
         renderAvailability();
     }
 

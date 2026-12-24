@@ -19,6 +19,7 @@
  */
 
 import { normalizeControllerState } from './controller-state.js';
+import { t } from './i18n.js';
 
 const EXPLICIT_DISCONNECT_REASONS = ['io client disconnect', 'io server disconnect'];
 
@@ -38,7 +39,7 @@ export function describeOpenError(err, port) {
     if (text && text !== '[object Object]') {
         return text;
     }
-    return `Could not open ${port || 'the serial port'}. Check that the controller is powered and connected, and that no other program is using the port.`;
+    return t('Could not open {{value}}. Check that the controller is powered and connected, and that no other program is using the port.', { value: port || t('the serial port') });
 }
 
 export class CncConnection {

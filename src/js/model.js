@@ -17,6 +17,7 @@
  */
 
 import { emptyControllerState } from './controller-state.js';
+import { t } from './i18n.js';
 
 export const MAX_MESSAGES = 500;
 
@@ -75,7 +76,7 @@ export function createModel() {
          */
         set(slice, value) {
             if (!(slice in state)) {
-                throw new Error(`Unknown model slice: ${slice}`);
+                throw new Error(t('Unknown model slice: {{slice}}', { slice }));
             }
             state[slice] = value;
             notify(slice);
@@ -88,7 +89,7 @@ export function createModel() {
          */
         patch(slice, fields) {
             if (!(slice in state)) {
-                throw new Error(`Unknown model slice: ${slice}`);
+                throw new Error(t('Unknown model slice: {{slice}}', { slice }));
             }
             state[slice] = { ...state[slice], ...fields };
             notify(slice);

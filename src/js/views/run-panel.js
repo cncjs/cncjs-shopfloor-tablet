@@ -13,6 +13,7 @@ import { createErrorTracker } from '../gcode-list.js';
 import { parseProgram, checkFit, grblTravel } from '../toolpath.js';
 import { displayUnits, MM_PER_INCH } from '../jog.js';
 import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuration, jobProgress, describeHold, modalLine, actualLine } from '../run.js';
+import { currentLanguage, t } from '../i18n.js';
 
 /**
  * @brief Formats a whole number with thousands separators.
@@ -20,7 +21,7 @@ import { RAPID_LEVELS, OVERRIDE_RANGE, overrideSteps, jobControls, formatDuratio
  * @return the text
  */
 function count(value) {
-    return Number(value || 0).toLocaleString();
+    return Number(value || 0).toLocaleString(currentLanguage());
 }
 
 /**
@@ -34,12 +35,12 @@ export function progressText(sender, workflow, elapsed = sender.elapsedTime) {
     const { line, total } = jobProgress(sender);
     if (workflow === 'idle') {
         if (sender.finishTime > 0 && sender.startTime > 0) {
-            return `Finished in ${formatDuration(sender.finishTime - sender.startTime) || '0:00'}`;
+            return t('Finished in {{value}}', { value: formatDuration(sender.finishTime - sender.startTime) || '0:00' });
         }
-        return `${count(total)} lines · ready`;
+        return t('{{lines}} lines · ready', { lines: count(total) });
     }
     const remaining = formatDuration(sender.remainingTime);
-    return [`Line ${count(line)} of ${count(total)}`, formatDuration(elapsed), remaining ? `≈ ${remaining} left` : ''].filter(Boolean).join(' · ');
+    return [t('Line {{line}} of {{total}}', { line: count(line), total: count(total) }), formatDuration(elapsed), remaining ? t('≈ {{time}} left', { time: remaining }) : ''].filter(Boolean).join(' · ');
 }
 
 /**
@@ -84,21 +85,24 @@ export function createElapsedClock() {
 export function describeProgramSize(parsed, fit, units) {
     const box = parsed?.cutBounds || parsed?.bounds;
     if (!box) {
-        return { text: 'No moves', fitText: '', fits: null };
+        return { text: t('No moves'), fitText: '', fits: null };
     }
     const k = units === 'in' ? 1 / MM_PER_INCH : 1;
     const d = units === 'in' ? 3 : 1;
     const n = (v) => (v * k).toFixed(units === 'in' ? 3 : 2).replace('-', '\u2212');
-    const text = `${((box.max.x - box.min.x) * k).toFixed(d)} × ${((box.max.y - box.min.y) * k).toFixed(d)} ${units}, Z ${n(box.min.z)} to ${n(box.max.z)}`;
+    const text = t("{{width}} × {{depth}} {{units}}, Z {{low}} to {{high}}", { width: ((box.max.x - box.min.x) * k).toFixed(d), depth: ((box.max.y - box.min.y) * k).toFixed(d), units, low: n(box.min.z), high: n(box.max.z) });
     if (!fit) {
         return { text, fitText: '', fits: null };
     }
     if (fit.fits) {
-        return { text, fitText: 'fits the machine', fits: true };
+        return { text, fitText: t('fits the machine'), fits: true };
     }
     const worst = fit.over.reduce((a, b) => (b.by > a.by ? b : a));
-    const more = fit.over.length > 1 ? ` (and ${fit.over.length - 1} more)` : '';
-    return { text, fitText: `${worst.axis} runs ${(worst.by * k).toFixed(d)} ${units} past the ${worst.side}${worst.axis} travel${more}`, fits: false };
+    const values = { axis: worst.axis, distance: `${(worst.by * k).toFixed(d)} ${units}`, limit: `${worst.side}${worst.axis}` };
+    const fitText = fit.over.length > 1
+        ? t('{{axis}} runs {{distance}} past the {{limit}} travel (and {{count}} more)', { ...values, count: fit.over.length - 1 })
+        : t('{{axis}} runs {{distance}} past the {{limit}} travel', values);
+    return { text, fitText, fits: false };
 }
 
 /**
@@ -165,11 +169,11 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     resumeButton.addEventListener('click', async () => {
         const reason = describeHold(model.get().sender.holdReason);
         if (reason.needsConfirm && !(await confirm.ask({
-            title: reason.title.startsWith('Tool change') ? 'Resume after the tool change?' : 'Resume after the error?',
-            message: [reason.message, reason.title.startsWith('Tool change')
-                ? 'Check that the new tool is in and its length is set before the job goes on.'
-                : 'Check what went wrong before the job goes on.'].filter(Boolean).join(' '),
-            confirmLabel: 'Resume'
+            title: reason.toolChange ? t('Resume after the tool change?') : t('Resume after the error?'),
+            message: [reason.message, reason.toolChange
+                ? t('Check that the new tool is in and its length is set before the job goes on.')
+                : t('Check what went wrong before the job goes on.')].filter(Boolean).join(' '),
+            confirmLabel: t('Resume')
         }))) {
             return;
         }
@@ -195,7 +199,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
             renderMachine();
         };
         entry.slider = createDragSlider({
-            label: `${kind === 'feed' ? 'Feed' : 'Spindle'} override`,
+            label: kind === 'feed' ? t('Feed override') : t('Spindle override'),
             ...OVERRIDE_RANGE,
             mark: 100,
             format: (v) => `${v}%`,
@@ -248,9 +252,9 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
 
         name.textContent = gcode.name;
         name.title = gcode.name;
-        meta.textContent = [`${count(sender.total)} lines`, formatSize(sender.size ?? gcode.text.length)].filter(Boolean).join(' · ');
+        meta.textContent = [t('{{lines}} lines', { lines: count(sender.total) }), formatSize(sender.size ?? gcode.text.length)].filter(Boolean).join(' · ');
         unloadButton.disabled = !controls.canUnload;
-        unloadButton.title = controls.canUnload ? 'Unload the program from cncjs' : 'Stop the job before unloading';
+        unloadButton.title = controls.canUnload ? t('Unload the program from cncjs') : t('Stop the job before unloading');
 
         const reason = workflow.state === 'paused' ? describeHold(sender.holdReason) : null;
         hold.hidden = !reason;
@@ -283,7 +287,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
         const busy = workflow.state !== 'idle';
         startButton.hidden = busy;
         startButton.disabled = !controls.canStart;
-        startButton.title = controls.canStart ? 'Start the job' : (conn.status !== 'open' ? 'Not connected' : 'The machine must be idle to start');
+        startButton.title = controls.canStart ? t('Start the job') : (conn.status !== 'open' ? t('Not connected') : t('The machine must be idle to start'));
         pauseButton.hidden = workflow.state !== 'running';
         resumeButton.hidden = workflow.state !== 'paused';
         stopButton.hidden = !busy;
@@ -315,7 +319,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
             button.disabled = !connected;
             button.setAttribute('aria-pressed', machine.overrides.rapid === Number(button.dataset.level) ? 'true' : 'false');
         }
-        modal.textContent = connected ? (modalLine(machine) || 'Waiting for the controller…') : '';
+        modal.textContent = connected ? (modalLine(machine) || t('Waiting for the controller…')) : '';
         actual.textContent = connected && actualLine(machine) ? `now ${actualLine(machine)}` : '';
         const w = machine.wpos;
         toolpath.setTool(connected && w ? { x: Number(w.x) || 0, y: Number(w.y) || 0, z: Number(w.z) || 0 } : null);
@@ -347,7 +351,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
         const fit = travel && workOffset ? checkFit(parsed.bounds, { travel, workOffset }) : null;
         const { text, fitText, fits } = describeProgramSize(parsed, fit, displayUnits(machine.modal));
         stats.replaceChildren(text, ...(fitText ? [' · ', el('span', { class: fits ? 'fits' : 'over' }, fitText)] : []));
-        stats.title = fit === null ? 'Whether it fits is shown for Grbl, from $130–$132 and the work offset, assuming the machine has been homed.' : '';
+        stats.title = fit === null ? t('Whether it fits is shown for Grbl, from $130–$132 and the work offset, assuming the machine has been homed.') : '';
     }
 
     /**
@@ -383,15 +387,15 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
         if (showList) {
             unseenError = false;
         }
-        runViewSeg.replaceChildren(...[['toolpath', 'Toolpath'], ['gcode', 'G-code']].map(([value, label]) => el('button', {
+        runViewSeg.replaceChildren(...[['toolpath', t('Toolpath')], ['gcode', t('G-code')]].map(([value, label]) => el('button', {
             type: 'button',
             'aria-pressed': (value === 'gcode') === showList ? 'true' : 'false',
             disabled: value === 'gcode' && !loaded,
             title: value === 'gcode'
-                ? (!loaded ? 'No program loaded' : unseenError ? 'The program listing; a line failed' : 'The program listing')
-                : 'The toolpath preview',
+                ? (!loaded ? t('No program loaded') : unseenError ? t('The program listing; a line failed') : t('The program listing'))
+                : t('The toolpath preview'),
             onclick: () => settings.update({ runView: value })
-        }, label, ...(value === 'gcode' && unseenError ? [el('span', { class: 'error-dot', 'aria-label': ', a line failed' })] : []))));
+        }, label, ...(value === 'gcode' && unseenError ? [el('span', { class: 'error-dot', 'aria-label': t('a line failed') })] : []))));
         toolpathArea.hidden = showList;
         viewSeg.hidden = showList;
         listBox.hidden = !showList;
@@ -399,10 +403,10 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
 
         const current = settings.get().toolpathView;
         toolpath.setView(current);
-        viewSeg.replaceChildren(...[['top', 'Top'], ['angle', '3D']].map(([value, label]) => el('button', {
+        viewSeg.replaceChildren(...[['top', t('Top')], ['angle', '3D']].map(([value, label]) => el('button', {
             type: 'button',
             'aria-pressed': current === value ? 'true' : 'false',
-            title: value === 'top' ? 'View from the top' : 'View at an angle',
+            title: value === 'top' ? t('View from the top') : t('View at an angle'),
             onclick: () => settings.update({ toolpathView: value })
         }, label)));
     }
@@ -411,7 +415,7 @@ export function mountRunPanel({ model, connection, confirm, settings, root = doc
     rapidSeg.replaceChildren(...RAPID_LEVELS.map((level) => el('button', {
         type: 'button',
         'data-level': String(level),
-        title: `Rapid moves at ${level}%`,
+        title: t('Rapid moves at {{level}}%', { level }),
         onclick: () => connection.command('rapidOverride', level)
     }, `${level}%`)));
 

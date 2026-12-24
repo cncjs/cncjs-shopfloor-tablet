@@ -17,6 +17,7 @@ import {
     DEFAULT_SPINDLE_SPEED, readSpindleSpeed, spindleAvailability, spindleCommands, spindleControls,
     spindleSliderRange, spindleSpeedCommands, spindleState
 } from '../spindle.js';
+import { t } from '../i18n.js';
 
 /** How long the buttons wait for the machine to report a change, ms. */
 const PENDING_TIMEOUT = 3000;
@@ -67,7 +68,7 @@ export function mountSpindleSheet({ model, connection, settings, confirm, root =
     function buildSlider(speed) {
         const range = spindleSliderRange(maxSpeed(), grblSetting('$31'), [speed]);
         slider = createDragSlider({
-            label: 'Spindle speed',
+            label: t('Spindle speed'),
             ...range,
             format: (v) => `${v} rpm`,
             onInput: (v) => {
@@ -102,11 +103,11 @@ export function mountSpindleSheet({ model, connection, settings, confirm, root =
             pending = null;
         }
         const spindleText = state.on
-            ? `Spindle on, ${state.direction === 'cw' ? 'clockwise' : 'counter-clockwise'}, S${state.speed}`
-            : 'Spindle off';
-        const coolantText = state.flood || state.mist
-            ? `coolant ${[state.flood && 'flood', state.mist && 'mist'].filter(Boolean).join(' and ')}`
-            : 'coolant off';
+            ? (state.direction === 'cw' ? t('Spindle on, clockwise, S{{speed}}', { speed: state.speed }) : t('Spindle on, counter-clockwise, S{{speed}}', { speed: state.speed }))
+            : t('Spindle off');
+        const coolantText = state.flood && state.mist ? t('coolant flood and mist')
+            : state.flood ? t('coolant flood')
+                : state.mist ? t('coolant mist') : t('coolant off');
         status.textContent = `${spindleText} · ${coolantText}`;
         const { allowed, reason } = spindleAvailability({ workflow: workflow.state, activeState: machine.activeState, connected });
         lock.hidden = allowed;
@@ -128,8 +129,8 @@ export function mountSpindleSheet({ model, connection, settings, confirm, root =
         }
         reportedSpeed = state.speed;
         speedNote.textContent = problem
-            || (controls.liveSpeed ? 'The spindle is running: a new speed is sent when you let go of the slider.' : '')
-            || (max ? `Up to ${max} rpm ($30).` : '');
+            || (controls.liveSpeed ? t('The spindle is running: a new speed is sent when you let go of the slider.') : '')
+            || (max ? t('Up to {{max}} rpm ($30).', { max }) : '');
         speedNote.classList.toggle('error-text', Boolean(problem));
     }
 
@@ -202,9 +203,9 @@ export function mountSpindleSheet({ model, connection, settings, confirm, root =
             return;
         }
         const ok = await confirm.ask({
-            title: 'Start the spindle?',
-            message: `The spindle starts clockwise at ${speed} rpm. Check that the tool is clamped and nothing is in its way.`,
-            confirmLabel: 'Start',
+            title: t('Start the spindle?'),
+            message: t('The spindle starts clockwise at {{speed}} rpm. Check that the tool is clamped and nothing is in its way.', { speed }),
+            confirmLabel: t('Start'),
         });
         if (ok) {
             settings.update({ spindleSpeed: speed });

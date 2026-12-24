@@ -15,6 +15,8 @@
  * the active color mode, so switching modes needs no JavaScript.
  */
 
+import { t, mark } from './i18n.js';
+
 const DARK_PRESETS = [
     '#84BE91', '#D6B171', '#75BBC4', '#87B2DC', '#B79BD5',
     '#E59090', '#DCA07A', '#B1BC78', '#D794B4', '#B0B0B0'
@@ -46,11 +48,11 @@ export const MIN_CONTRAST = Object.freeze({ work: 3, machine: 4.5, consoleSent: 
  * Small text uses the darker presets in light mode.
  */
 export const TEXT_COLOR_ROLES = Object.freeze({
-    work: { setting: 'workPositionColor', css: 'work', presets: 'work', label: 'Work position', sample: '12.500', defaultTitle: 'The normal text color' },
-    machine: { setting: 'machinePositionColor', css: 'machine', presets: 'machine', label: 'Machine position', sample: 'MPos \u2212137.500', defaultTitle: 'The muted text color' },
-    consoleSent: { setting: 'consoleSentColor', css: 'console-sent', presets: 'machine', label: 'Sent', sample: '> G0 X10', defaultTitle: 'The accent color' },
-    consoleInfo: { setting: 'consoleInfoColor', css: 'console-info', presets: 'machine', label: 'Replies', sample: '[GC:G0 G54 G17]', defaultTitle: 'The normal text color' },
-    consoleOk: { setting: 'consoleOkColor', css: 'console-ok', presets: 'machine', label: 'ok', sample: 'ok', defaultTitle: 'The muted text color' }
+    work: { setting: 'workPositionColor', css: 'work', presets: 'work', label: mark('Work position'), sample: '12.500', defaultTitle: mark('The normal text color') },
+    machine: { setting: 'machinePositionColor', css: 'machine', presets: 'machine', label: mark('Machine position'), sample: 'MPos \u2212137.500', defaultTitle: mark('The muted text color') },
+    consoleSent: { setting: 'consoleSentColor', css: 'console-sent', presets: 'machine', label: mark('Sent'), sample: '> G0 X10', defaultTitle: mark('The accent color') },
+    consoleInfo: { setting: 'consoleInfoColor', css: 'console-info', presets: 'machine', label: mark('Replies'), sample: '[GC:G0 G54 G17]', defaultTitle: mark('The normal text color') },
+    consoleOk: { setting: 'consoleOkColor', css: 'console-ok', presets: 'machine', label: 'ok', sample: 'ok', defaultTitle: mark('The muted text color') }
 });
 
 /**

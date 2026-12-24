@@ -19,9 +19,10 @@ import { normalizeJob } from '../probe/job.js';
 import { displayUnit, fromDisplay, lengthNumber } from '../probe/units.js';
 import { DIAGRAM_SIZE, probeDiagram } from '../probe/diagram.js';
 import { WORK_OFFSETS } from '../jog.js';
+import { t, mark } from '../i18n.js';
 
 
-const BORE_AXES = [['X', 'X'], ['Y', 'Y'], ['XY', 'X and Y']];
+const BORE_AXES = [['X', 'X'], ['Y', 'Y'], ['XY', mark('X and Y')]];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -197,7 +198,8 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         const { lines, stepOf } = toGcodeWithSteps(plan, {
             modal: model.get().machine.modal,
             reportInches: settings.$13 === '1',
-            title: `Probe ${OPERATION_LABELS[job.operation]} with ${profile?.name || ''} (cncjs-shopfloor-tablet)`,
+            // The G-code comment stays English: G-code comments are ASCII only.
+            title: `Probe ${job.operation} with ${profile?.name || ''} (cncjs-shopfloor-tablet)`,
         });
         return { profile, plan, lines, stepOf };
     }
@@ -266,30 +268,30 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             render();
         };
         if (job.operation === 'edge') {
-            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Edge'),
-                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Edge' },
-                    ...segButtons(Object.entries(EDGES).map(([key, e]) => [key, e.label.replace(/ \(.*/, '')]), job.edge, setAndRender('edge')))));
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, t('Edge')),
+                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': t('Edge') },
+                    ...segButtons(Object.entries(EDGES).map(([key, e]) => [key, t(e.short)]), job.edge, setAndRender('edge')))));
         }
         if (job.operation === 'corner') {
             const order = ['back-left', 'back-right', 'front-left', 'front-right'];
-            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Corner'),
-                el('div', { class: 'probe-corners', role: 'group', 'aria-label': 'Corner' },
-                    ...segButtons(order.map((key) => [key, CORNERS[key].label]), job.corner, setAndRender('corner')))));
-            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Probe from'),
-                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Probe from' },
-                    ...segButtons([[false, 'Outside the stock'], [true, 'Inside a pocket']], job.inside, setAndRender('inside')))));
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, t('Corner')),
+                el('div', { class: 'probe-corners', role: 'group', 'aria-label': t('Corner') },
+                    ...segButtons(order.map((key) => [key, t(CORNERS[key].label)]), job.corner, setAndRender('corner')))));
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, t('Probe from')),
+                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': t('Probe from') },
+                    ...segButtons([[false, t('Outside the stock')], [true, t('Inside a pocket')]], job.inside, setAndRender('inside')))));
             rows.push(job.inside
-                ? numberField('pocketSize', 'Pocket width, about')
-                : numberField('offset', 'Move along the side'));
+                ? numberField('pocketSize', t('Pocket width, about'))
+                : numberField('offset', t('Move along the side')));
         }
         if (job.operation === 'bore') {
-            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, 'Axes'),
-                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': 'Axes' },
-                    ...segButtons(BORE_AXES, job.axes, setAndRender('axes')))));
-            rows.push(numberField('diameter', 'Hole diameter, about'));
+            rows.push(el('div', { class: 'setting-row' }, el('span', { class: 'setting-label' }, t('Axes')),
+                el('div', { class: 'seg probe-wide-seg', role: 'group', 'aria-label': t('Axes') },
+                    ...segButtons(BORE_AXES.map(([value, label]) => [value, t(label)]), job.axes, setAndRender('axes')))));
+            rows.push(numberField('diameter', t('Hole diameter, about')));
         }
         if (profile?.kind === 'plate' && job.operation === 'edge') {
-            rows.push(numberField('toolDiameter', 'Tool diameter'));
+            rows.push(numberField('toolDiameter', t('Tool diameter')));
         }
         paramsBox.replaceChildren(...rows);
     }
@@ -301,15 +303,15 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     function startHint() {
         switch (job.operation) {
         case 'z':
-            return 'Start above the surface, within the search distance.';
+            return t('Start above the surface, within the search distance.');
         case 'edge':
-            return `Start beside the ${EDGES[job.edge].label.replace(/ \(.*/, '').toLowerCase()}, at probing depth, within the search distance.`;
+            return t('Start beside {{edge}}, at probing depth, within the search distance.', { edge: t(EDGES[job.edge].the) });
         case 'corner':
             return job.inside
-                ? 'Start inside the pocket near the corner, at probing depth.'
-                : 'Start outside the corner, diagonally off it, at probing depth.';
+                ? t('Start inside the pocket near the corner, at probing depth.')
+                : t('Start outside the corner, diagonally off it, at probing depth.');
         case 'bore':
-            return 'Start inside the hole, at probing depth; anywhere inside works, near the middle is quickest.';
+            return t('Start inside the hole, at probing depth; anywhere inside works, near the middle is quickest.');
         default:
             return '';
         }
@@ -410,10 +412,10 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         originToggle.setAttribute('aria-checked', set ? 'true' : 'false');
         originToggle.disabled = running;
         const axes = job.operation === 'z' ? 'Z' : job.operation === 'edge' ? EDGES[job.edge].axis
-            : job.operation === 'corner' ? 'X and Y' : job.axes.split('').join(' and ');
+            : job.operation === 'corner' || job.axes === 'XY' ? t('X and Y') : job.axes;
         originHint.textContent = set
-            ? `Sets ${currentWcs()} ${axes} zero at the result.`
-            : (job.operation === 'bore' ? 'Only measures, and moves to the center.' : 'Only measures; the work offset stays.');
+            ? t('Sets {{wcs}} {{axes}} zero at the result.', { wcs: currentWcs(), axes })
+            : (job.operation === 'bore' ? t('Only measures, and moves to the center.') : t('Only measures; the work offset stays.'));
     }
 
     /**
@@ -437,7 +439,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             tapSeen = false;
             render();
         }));
-        opSeg.replaceChildren(...segButtons(profile.operations.map((op) => [op, OPERATION_LABELS[op]]), job.operation, (op) => {
+        opSeg.replaceChildren(...segButtons(profile.operations.map((op) => [op, t(OPERATION_LABELS[op])]), job.operation, (op) => {
             job.operation = op;
             render();
         }));
@@ -455,7 +457,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     function renderLight() {
         const active = isProbeInputActive(model.get().machine);
         light.classList.toggle('active', active);
-        lightText.textContent = active ? 'Probe input on' : 'Probe input off';
+        lightText.textContent = active ? t('Probe input on') : t('Probe input off');
         if (active && !(run && !run.done) && !tapSeen) {
             tapSeen = true;
         }
@@ -473,21 +475,21 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         const touches = run.contacts.length;
         if (run.failed) {
             statusLine.textContent = run.stopNote
-                ? `Stopped: ${run.failed}. ${run.stopNote}`
-                : `Stopped: ${run.failed}. Nothing after the failed step was done; check the offsets before you continue.`;
+                ? t('Stopped: {{failed}}. {{stopNote}}', { failed: run.failed, stopNote: run.stopNote })
+                : t('Stopped: {{failed}}. Nothing after the failed step was done; check the offsets before you continue.', { failed: run.failed });
         } else if (!run.done) {
-            statusLine.textContent = `Probing… touch ${Math.min(touches + 1, run.expected)} of ${run.expected}.`;
+            statusLine.textContent = t('Probing… touch {{min}} of {{expected}}.', { min: Math.min(touches + 1, run.expected), expected: run.expected });
         } else {
             statusLine.textContent = run.plan.steps.some((s) => s.kind === 'origin')
-                ? `Done. ${run.plan.wcs} was set from the result.`
-                : 'Done.';
+                ? t('Done. {{wcs}} was set from the result.', { wcs: run.plan.wcs })
+                : t('Done.');
         }
         const results = computeResults(run.plan, run.contacts);
         // Never "Done" without a result: a value that wasn't measured means a contact was missed.
         if (run.done && !run.failed && results.measures.some(({ value }) => !Number.isFinite(value))) {
-            run.failed = 'the probe found no contact';
-            run.stopNote = MISSED_CONTACT_NOTE;
-            statusLine.textContent = `Stopped: ${run.failed}. ${run.stopNote}`;
+            run.failed = t('the probe found no contact');
+            run.stopNote = missedContactNote();
+            statusLine.textContent = t('Stopped: {{failed}}. {{stopNote}}', { failed: run.failed, stopNote: run.stopNote });
         }
         const rows = results.measures.flatMap(({ label, value }) => [el('dt', {}, label), el('dd', { class: 'mono' }, showLength(value))]);
         measuresList.replaceChildren(...rows);
@@ -520,7 +522,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
     /** How long to wait for a late contact report once the machine is idle, ms. */
     const LATE_REPORT_GRACE = 1000;
     /** The steps ran, but a contact wasn't reported: what was set from it can't be trusted. */
-    const MISSED_CONTACT_NOTE = 'The steps ran without a reported contact; check the offsets before you continue.';
+    const missedContactNote = () => t('The steps ran without a reported contact; check the offsets before you continue.');
 
     /**
      * @brief Takes the tracker's state into the run and shows it.
@@ -557,7 +559,7 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
                 // Still idle after the grace: the report isn't coming.
                 if (model.get().machine.activeState === ACTIVE_STATE.IDLE) {
                     run.tracker.giveUpOnReports();
-                    run.stopNote = MISSED_CONTACT_NOTE;
+                    run.stopNote = missedContactNote();
                 }
                 updateRun();
             }, LATE_REPORT_GRACE);
@@ -578,11 +580,15 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         }
         const origin = plan.steps.find((s) => s.kind === 'origin');
         const ok = await confirm.ask({
-            title: `Probe ${OPERATION_LABELS[plan.operation].toLowerCase()} with ${profile.name}?`,
-            message: `The machine moves on its own: ${countProbes(plan)} touches. `
-                + (origin ? `${plan.wcs} ${Object.keys(origin.values).join(' ')} zero will be set from the result. ` : 'The work offset stays as it is. ')
-                + 'Keep your hands clear; Stop or the header Reset stops it.',
-            confirmLabel: 'Probe',
+            title: t('{{operation}} with {{name}}?', { operation: t(OPERATION_LABELS[plan.operation]), name: profile.name }),
+            message: [
+                t('The machine moves on its own: {{count}} touches.', { count: countProbes(plan) }),
+                origin
+                    ? t('{{wcs}} {{axes}} zero will be set from the result.', { wcs: plan.wcs, axes: Object.keys(origin.values).join(' ') })
+                    : t('The work offset stays as it is.'),
+                t('Keep your hands clear; Stop or the header Reset stops it.'),
+            ].join(' '),
+            confirmLabel: t('Probe'),
         });
         if (!ok) {
             return;
@@ -639,14 +645,14 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             stopTimer = null;
             if (step === 'reset') {
                 connection.command('reset');
-                target.stopNote = 'Grbl was reset after the machine stopped, so nothing of the probing is left to resume. Check the offsets before you continue.';
+                target.stopNote = t('Grbl was reset after the machine stopped, so nothing of the probing is left to resume. Check the offsets before you continue.');
                 setTimeout(() => {
                     if (model.get().machine.activeState === 'Idle') {
                         connection.gcode([restoreModalLine(modal)]);
                     }
                 }, 1000);
             } else if (step === 'wait') {
-                target.stopNote = 'The machine is still holding. Reset in the header ends the hold; Resume would carry on with the probing.';
+                target.stopNote = t('The machine is still holding. Reset in the header ends the hold; Resume would carry on with the probing.');
             } else {
                 target.stopNote = '';
             }
@@ -661,8 +667,8 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         connection.command('feeder:stop');
         const modal = run?.modal || { ...model.get().machine.modal };
         if (run) {
-            run.failed = 'stopped by you';
-            run.stopNote = 'Waiting for the machine to stop…';
+            run.failed = t('stopped by you');
+            run.stopNote = t('Waiting for the machine to stop…');
             run.done = true;
             finishStop(run, modal);
         }

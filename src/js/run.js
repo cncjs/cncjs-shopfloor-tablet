@@ -9,6 +9,7 @@
  */
 
 import { ACTIVE_STATE } from './controller-state.js';
+import { t } from './i18n.js';
 
 /** Overrides the controllers take: feed and spindle in steps of ±10 / ±1 (0 = 100%), rapid as a level. */
 export const RAPID_LEVELS = Object.freeze([25, 50, 100]);
@@ -91,25 +92,25 @@ export function jobProgress(sender) {
 /**
  * @brief Explains why a job is paused, from the hold reason cncjs reports.
  * @param reason - the sender's holdReason, e.g. { data: 'M6', msg: 'T2 M6' } or { err: true, msg }
- * @return { title, message, needsConfirm }; needsConfirm asks before resuming (tool change, error)
+ * @return { title, message, needsConfirm, toolChange }; needsConfirm asks before resuming (tool change, error)
  */
 export function describeHold(reason) {
     if (!reason || typeof reason !== 'object') {
-        return { title: 'Paused', message: '', needsConfirm: false };
+        return { title: t('Paused'), message: '', needsConfirm: false };
     }
     const message = typeof reason.msg === 'string' ? reason.msg : '';
     if (reason.err) {
-        return { title: 'Paused by an error', message, needsConfirm: true };
+        return { title: t('Paused by an error'), message, needsConfirm: true };
     }
     switch (reason.data) {
     case 'M0':
-        return { title: 'Program pause (M0)', message, needsConfirm: false };
+        return { title: t('Program pause (M0)'), message, needsConfirm: false };
     case 'M1':
-        return { title: 'Optional stop (M1)', message, needsConfirm: false };
+        return { title: t('Optional stop (M1)'), message, needsConfirm: false };
     case 'M6':
-        return { title: 'Tool change (M6)', message, needsConfirm: true };
+        return { title: t('Tool change (M6)'), message, needsConfirm: true, toolChange: true };
     default:
-        return { title: 'Paused', message, needsConfirm: false };
+        return { title: t('Paused'), message, needsConfirm: false };
     }
 }
 

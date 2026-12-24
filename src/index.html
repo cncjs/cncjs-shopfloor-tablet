@@ -124,7 +124,7 @@
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>
                         Home
                     </button>
-                    <button id="goto-xy0" type="button" class="btn grow" title="Move to X0 Y0 at rapid speed, at the current Z height">X0 Y0</button>
+                    <button id="goto-xy0" type="button" class="btn grow" title="Move to X0 Y0 at rapid speed, at the current Z height"><span translate="no">X0 Y0</span></button>
                 </div>
                 <div class="action-group">
                     <button id="zero-xy" type="button" class="btn grow" title="Set X and Y of the work position to 0 here">Zero XY</button>
@@ -144,21 +144,21 @@
             <div class="jog-pad">
                 <div class="jog-grid">
                     <button type="button" class="btn jog-btn diagonal" data-jog="X-,Y+" aria-label="Jog X minus, Y plus" title="Jog X minus, Y plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(-45deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-                    <button type="button" class="btn jog-btn" data-jog="Y+">Y+</button>
+                    <button type="button" class="btn jog-btn" translate="no" data-jog="Y+">Y+</button>
                     <button type="button" class="btn jog-btn diagonal" data-jog="X+,Y+" aria-label="Jog X plus, Y plus" title="Jog X plus, Y plus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(45deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-                    <button type="button" class="btn jog-btn" data-jog="X-">X−</button>
-                    <button id="jog-cancel" type="button" class="btn jog-btn" aria-label="Stop jogging" title="Stop jogging" style="color: var(--danger)">
+                    <button type="button" class="btn jog-btn" translate="no" data-jog="X-">X−</button>
+                    <button id="jog-cancel" type="button" class="btn jog-btn" translate="no" aria-label="Stop jogging" title="Stop jogging" style="color: var(--danger)">
                         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>
                     </button>
-                    <button type="button" class="btn jog-btn" data-jog="X+">X+</button>
+                    <button type="button" class="btn jog-btn" translate="no" data-jog="X+">X+</button>
                     <button type="button" class="btn jog-btn diagonal" data-jog="X-,Y-" aria-label="Jog X minus, Y minus" title="Jog X minus, Y minus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(-135deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-                    <button type="button" class="btn jog-btn" data-jog="Y-">Y−</button>
+                    <button type="button" class="btn jog-btn" translate="no" data-jog="Y-">Y−</button>
                     <button type="button" class="btn jog-btn diagonal" data-jog="X+,Y-" aria-label="Jog X plus, Y minus" title="Jog X plus, Y minus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate(135deg)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
                 </div>
                 <div class="jog-z">
-                    <button type="button" class="btn jog-btn" data-jog="Z+">Z+</button>
+                    <button type="button" class="btn jog-btn" translate="no" data-jog="Z+">Z+</button>
                     <div class="jog-z-gap" aria-hidden="true"></div>
-                    <button type="button" class="btn jog-btn" data-jog="Z-">Z−</button>
+                    <button type="button" class="btn jog-btn" translate="no" data-jog="Z-">Z−</button>
                 </div>
             </div>
             <p id="jog-feed-label" class="label" style="margin: 0"></p>
@@ -269,27 +269,27 @@
                     <input id="mdi-input" class="field mono grow" inputmode="none" enterkeyhint="send" spellcheck="false" autocapitalize="characters" placeholder="G-code or $ command">
                 </form>
                 <div id="mdi-keys" class="gcode-keys" role="group" aria-label="G-code keyboard">
-                    <button type="button" class="key letter" data-key="G">G</button>
-                    <button type="button" class="key letter" data-key="M">M</button>
-                    <button type="button" class="key letter" data-key="X">X</button>
-                    <button type="button" class="key letter" data-key="Y">Y</button>
-                    <button type="button" class="key letter" data-key="Z">Z</button>
+                    <button type="button" class="key letter" translate="no" data-key="G">G</button>
+                    <button type="button" class="key letter" translate="no" data-key="M">M</button>
+                    <button type="button" class="key letter" translate="no" data-key="X">X</button>
+                    <button type="button" class="key letter" translate="no" data-key="Y">Y</button>
+                    <button type="button" class="key letter" translate="no" data-key="Z">Z</button>
                     <button type="button" class="key" data-key="7">7</button>
                     <button type="button" class="key" data-key="8">8</button>
                     <button type="button" class="key" data-key="9">9</button>
                     <button type="button" class="key fn" data-key="back" aria-label="Backspace">⌫</button>
-                    <button type="button" class="key letter" data-key="F">F</button>
-                    <button type="button" class="key letter" data-key="S">S</button>
-                    <button type="button" class="key letter" data-key="T">T</button>
-                    <button type="button" class="key letter" data-key="I">I</button>
-                    <button type="button" class="key letter" data-key="J">J</button>
+                    <button type="button" class="key letter" translate="no" data-key="F">F</button>
+                    <button type="button" class="key letter" translate="no" data-key="S">S</button>
+                    <button type="button" class="key letter" translate="no" data-key="T">T</button>
+                    <button type="button" class="key letter" translate="no" data-key="I">I</button>
+                    <button type="button" class="key letter" translate="no" data-key="J">J</button>
                     <button type="button" class="key" data-key="4">4</button>
                     <button type="button" class="key" data-key="5">5</button>
                     <button type="button" class="key" data-key="6">6</button>
                     <button type="button" class="key fn" data-key="clear" aria-label="Clear the command">Clear</button>
-                    <button type="button" class="key letter" data-key="K">K</button>
-                    <button type="button" class="key letter" data-key="P">P</button>
-                    <button type="button" class="key letter" data-key="R">R</button>
+                    <button type="button" class="key letter" translate="no" data-key="K">K</button>
+                    <button type="button" class="key letter" translate="no" data-key="P">P</button>
+                    <button type="button" class="key letter" translate="no" data-key="R">R</button>
                     <button type="button" class="key" data-key="$">$</button>
                     <button type="button" class="key" data-key="#">#</button>
                     <button type="button" class="key" data-key="1">1</button>
@@ -418,9 +418,9 @@
                 <div class="setting-row">
                     <span class="setting-label">Jog feed (mm/min)</span>
                     <span class="row">
-                        <label for="jog-feed-xy" class="label">XY</label>
+                        <label for="jog-feed-xy" class="label" translate="no">XY</label>
                         <input id="jog-feed-xy" class="field mono" inputmode="numeric" style="width: 96px; text-align: right">
-                        <label for="jog-feed-z" class="label">Z</label>
+                        <label for="jog-feed-z" class="label" translate="no">Z</label>
                         <input id="jog-feed-z" class="field mono" inputmode="numeric" style="width: 96px; text-align: right">
                     </span>
                 </div>
@@ -495,6 +495,10 @@
             </div>
             <h2 class="section-title">App</h2>
             <div class="card card-padded">
+                <div class="setting-row">
+                    <label for="settings-language" class="grow"><span style="display: block">Language</span><span class="label">Follows cncjs unless you choose one for this device. The page reloads to switch.</span></label>
+                    <select id="settings-language" class="field"></select>
+                </div>
                 <div class="setting-row">
                     <span class="setting-label">When cncjs is unreachable</span>
                     <div id="offline-fallback-seg" class="seg seg-fill" role="group" aria-label="When cncjs is unreachable"></div>
@@ -599,10 +603,10 @@
                 <p id="profile-kind-hint" class="label wide" style="margin: 0"></p>
 
                 <h3 class="profile-group wide">Size</h3>
-                <label class="profile-field" data-kinds="plate"><span class="label">Plate thickness (<span data-unit="length">mm</span>)</span><input id="profile-thickness" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field" data-kinds="plate"><span class="label">Side wall (<span data-unit="length">mm</span>)</span><input id="profile-wall" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="plate"><span class="label">Plate thickness <span translate="no">(<span data-unit="length">mm</span>)</span></span><input id="profile-thickness" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="plate"><span class="label">Side wall <span translate="no">(<span data-unit="length">mm</span>)</span></span><input id="profile-wall" class="field mono" inputmode="decimal"></label>
                 <p class="label wide" data-kinds="plate" style="margin: 0">Thickness: from the stock surface to where the tool touches. Side wall: from the touched face to the stock, when the plate stands against an edge; 0 if the tool touches the stock side itself. The tool diameter is asked when probing.</p>
-                <label class="profile-field" data-kinds="probe3d needle"><span class="label">Tip diameter (<span data-unit="length">mm</span>)</span><input id="profile-tip" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-kinds="probe3d needle"><span class="label">Tip diameter <span translate="no">(<span data-unit="length">mm</span>)</span></span><input id="profile-tip" class="field mono" inputmode="decimal"></label>
                 <p class="label wide" data-kinds="probe3d needle" style="margin: 0">The effective diameter: what it measures, which can be a little less than the ball because of the time the probe takes to trigger.</p>
 
                 <h3 class="profile-group wide">Used for</h3>
@@ -610,13 +614,13 @@
 
                 <h3 class="profile-group wide">Probing</h3>
                 <p class="label wide" style="margin: 0">Every probe touches twice: a first pass finds the surface, then it backs off by the release distance and touches again slowly. Only the slow touch is measured.</p>
-                <label class="profile-field"><span class="label">Feed (<span data-unit="feed">mm/min</span>)</span><input id="profile-fast-feed" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Slow feed (<span data-unit="feed">mm/min</span>)</span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Search distance (<span data-unit="length">mm</span>)</span><input id="profile-search" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Release distance (<span data-unit="length">mm</span>)</span><input id="profile-release" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Feed <span translate="no">(<span data-unit="feed">mm/min</span>)</span></span><input id="profile-fast-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Slow feed <span translate="no">(<span data-unit="feed">mm/min</span>)</span></span><input id="profile-slow-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Search distance <span translate="no">(<span data-unit="length">mm</span>)</span></span><input id="profile-search" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Release distance <span translate="no">(<span data-unit="length">mm</span>)</span></span><input id="profile-release" class="field mono" inputmode="decimal"></label>
                 <label class="profile-field"><span class="label">Pause (s)</span><input id="profile-pause" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field"><span class="label">Retract (<span data-unit="length">mm</span>)</span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
-                <label class="profile-field" data-ops="corner"><span class="label">Move feed (<span data-unit="feed">mm/min</span>)</span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field"><span class="label">Retract <span translate="no">(<span data-unit="length">mm</span>)</span></span><input id="profile-retract" class="field mono" inputmode="decimal"></label>
+                <label class="profile-field" data-ops="corner"><span class="label">Move feed <span translate="no">(<span data-unit="feed">mm/min</span>)</span></span><input id="profile-move-feed" class="field mono" inputmode="decimal"></label>
                 <dl class="profile-legend wide">
                     <dt>Feed</dt><dd>The first pass, which finds the surface.</dd>
                     <dt>Slow feed</dt><dd>The second pass, which measures. Slower is more exact.</dd>

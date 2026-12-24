@@ -9,6 +9,7 @@
 
 import { el } from '../dom.js';
 import { followIndex, lineState, programLines, scrollFor, visibleRange } from '../gcode-list.js';
+import { t } from '../i18n.js';
 
 /** Height of one row in px; .gl-row in app.css has the same. */
 export const ROW_HEIGHT = 24;
@@ -48,7 +49,7 @@ export function createGcodeListView(container, followButton) {
             rows.push(el('div', {
                 class: `gl-row ${state}`,
                 style: `top: ${i * ROW_HEIGHT}px`,
-                title: error ? `Line ${line.number}: ${error}` : `Line ${line.number}, ${STATE_WORDS[state]}`,
+                title: error ? t('Line {{number}}: {{error}}', { number: line.number, error }) : t('Line {{number}}, {{value}}', { number: line.number, value: STATE_WORDS[state] }),
             },
             el('span', { class: 'gl-mark', 'aria-hidden': 'true' }, MARKS[state]),
             el('span', { class: 'gl-num' }, String(line.number)),

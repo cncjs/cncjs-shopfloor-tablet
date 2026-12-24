@@ -12,6 +12,7 @@ import { $, el } from '../dom.js';
 import {
     joinPath, parentPath, pathSegments, arrangeEntries, formatSize, formatDate, loadAvailability
 } from '../files.js';
+import { t } from '../i18n.js';
 
 const FOLDER_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const FILE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/></svg>';
@@ -100,7 +101,7 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
                 return;
             }
             state = 'error';
-            errorText = err.message || 'The folder could not be read.';
+            errorText = err.message || t('The folder could not be read.');
             entries = [];
         }
         renderList();
@@ -127,10 +128,10 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
         if (!loadAvailability({ connected: conn.status === 'open', workflow: workflow.state }).canLoad) {
             return;
         }
-        say(`Loading ${path}…`);
+        say(t('Loading {{path}}…', { path }));
         connection.command('watchdir:load', path, (err) => {
             if (err) {
-                say(`Could not load ${path}${err.message ? `: ${err.message}` : '.'}`, 'danger');
+                say(err.message ? t('Could not load {{path}}: {{error}}', { path, error: err.message }) : t('Could not load {{path}}.', { path }), 'danger');
                 return;
             }
             say('');
@@ -148,22 +149,22 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
             const top = folder === '' ? { files: entries } : await api('/api/watch/files', { method: 'POST', json: { path: '' } });
             const exists = (top?.files || []).some((entry) => entry.type === 'f' && entry.name === file.name);
             if (exists && !(await confirm.ask({
-                title: `Replace ${file.name}?`,
-                message: `The watch folder already has ${file.name}. The upload replaces it.`,
-                confirmLabel: 'Replace'
+                title: t('Replace {{name}}?', { name: file.name }),
+                message: t('The watch folder already has {{name}}. The upload replaces it.', { name: file.name }),
+                confirmLabel: t('Replace')
             }))) {
                 return;
             }
-            say(`Uploading ${file.name} (${formatSize(file.size)})…`);
+            say(t('Uploading {{name}} ({{size}})…', { name: file.name, size: formatSize(file.size) }));
             await api(`/api/watch/file?file=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file });
-            say(`Uploaded ${file.name} to the top of the watch folder.`);
+            say(t('Uploaded {{name}} to the top of the watch folder.', { name: file.name }));
             folder = '';
             selected = file.name;
             filterInput.value = '';
             renderHead();
             await refresh();
         } catch (err) {
-            say(`Could not upload ${file.name}: ${err.message || 'unknown error'}`, 'danger');
+            say(t('Could not upload {{name}}: {{error}}', { name: file.name, error: err.message || t('unknown error') }), 'danger');
         }
     }
 
@@ -172,17 +173,17 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
      */
     function renderHead() {
         // The watch folder's own name is not known here; inside it, the path alone is clearer.
-        pathLabel.textContent = folder ? `/ ${pathSegments(folder).join(' / ')}` : 'Watch folder';
-        pathLabel.title = folder ? `Watch folder / ${folder}` : 'The top of the watch folder';
+        pathLabel.textContent = folder ? `/ ${pathSegments(folder).join(' / ')}` : t('Watch folder');
+        pathLabel.title = folder ? `${t('Watch folder')} / ${folder}` : t('The top of the watch folder');
         upButton.disabled = folder === '';
         const sort = settings.get().filesSort;
-        sortSeg.replaceChildren(...[['date', 'Date', 'Newest first'], ['name', 'Name', 'By name']].map(([value, label, title]) => el('button', {
+        sortSeg.replaceChildren(...[['date', t('Date'), t('Newest first')], ['name', t('Name'), t('By name')]].map(([value, label, title]) => el('button', {
             type: 'button',
             title,
             'aria-pressed': sort === value ? 'true' : 'false',
             onclick: () => settings.update({ filesSort: value })
         }, label)));
-        note.textContent = 'Uploads go to the top of the watch folder.';
+        note.textContent = t('Uploads go to the top of the watch folder.');
     }
 
     /**
@@ -193,7 +194,7 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
         loadedRow.hidden = !gcode.loaded;
         loadedName.textContent = gcode.name;
         unloadButton.disabled = conn.status !== 'open' || workflow.state !== 'idle';
-        unloadButton.title = unloadButton.disabled ? 'Stop the job before unloading' : 'Unload the program from cncjs';
+        unloadButton.title = unloadButton.disabled ? t('Stop the job before unloading') : t('Unload the program from cncjs');
     }
 
     /**
@@ -201,12 +202,12 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
      */
     function renderList() {
         if (state === 'loading' && entries.length === 0) {
-            list.replaceChildren(el('div', { class: 'list-item label' }, 'Reading the folder…'));
+            list.replaceChildren(el('div', { class: 'list-item label' }, t('Reading the folder…')));
             return;
         }
         if (state === 'unconfigured') {
             list.replaceChildren(el('div', { class: 'list-item label' },
-                'cncjs has no watch folder. Add "watchDirectory" to .cncrc and restart cncjs.'));
+                t('cncjs has no watch folder. Add "watchDirectory" to .cncrc and restart cncjs.')));
             return;
         }
         if (state === 'error') {
@@ -218,7 +219,7 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
         const availability = loadAvailability({ connected: conn.status === 'open', workflow: workflow.state });
         const shown = arrangeEntries(entries, { sort: settings.get().filesSort, filter: filterInput.value });
         if (shown.length === 0) {
-            list.replaceChildren(el('div', { class: 'list-item label' }, filterInput.value ? 'No file matches the filter.' : 'This folder is empty.'));
+            list.replaceChildren(el('div', { class: 'list-item label' }, filterInput.value ? t('No file matches the filter.') : t('This folder is empty.')));
             return;
         }
 
@@ -254,9 +255,9 @@ export function mountFilesPanel({ model, connection, settings, router, confirm, 
                         type: 'button',
                         class: 'btn primary grow',
                         disabled: !availability.canLoad,
-                        title: availability.reason || `Load ${entry.name} into cncjs`,
+                        title: availability.reason || t('Load {{name}} into cncjs', { name: entry.name }),
                         onclick: () => load(path)
-                    }, isLoaded ? 'Load again' : 'Load')),
+                    }, isLoaded ? t('Load again') : t('Load'))),
                 availability.reason ? el('p', { class: 'label file-reason' }, availability.reason) : null);
         }));
     }

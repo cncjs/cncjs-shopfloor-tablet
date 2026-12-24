@@ -7,6 +7,8 @@
  * in the top folder: the server strips any folder from the name.
  */
 
+import { currentLanguage, t } from './i18n.js';
+
 /**
  * @brief Joins a folder path and a name: ('', 'a') → 'a', ('a/b', 'c') → 'a/b/c'.
  * @param folder - a path relative to the watch folder
@@ -89,17 +91,18 @@ export function formatDate(mtime, now = new Date()) {
     if (Number.isNaN(date.getTime())) {
         return '';
     }
-    const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const locale = currentLanguage();
+    const time = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
     const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
     if (days === 0) {
-        return `today ${time}`;
+        return t('today {{time}}', { time });
     }
     if (days === 1) {
-        return `yesterday ${time}`;
+        return t('yesterday {{time}}', { time });
     }
     const sameYear = date.getFullYear() === now.getFullYear();
-    return date.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+    return date.toLocaleDateString(locale, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**
@@ -114,10 +117,10 @@ export function formatDate(mtime, now = new Date()) {
  */
 export function loadAvailability({ connected, workflow }) {
     if (!connected) {
-        return { canLoad: false, reason: 'Connect to the machine to load a file.' };
+        return { canLoad: false, reason: t('Connect to the machine to load a file.') };
     }
     if (workflow === 'running' || workflow === 'paused') {
-        return { canLoad: false, reason: 'A job is running or paused. Stop it before loading another file.' };
+        return { canLoad: false, reason: t('A job is running or paused. Stop it before loading another file.') };
     }
     return { canLoad: true, reason: '' };
 }
