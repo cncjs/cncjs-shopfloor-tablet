@@ -39,7 +39,10 @@ export function mountSpindleSheet({ model, connection, settings, confirm, root =
     function render() {
         const { machine, connection: conn, workflow } = model.get();
         const connected = conn.status === 'open';
-        openButton.hidden = !connected;
+        // During a job the sheet can't do anything, and the modal card has
+        // the actual feed and speed to show, so the button makes room.
+        const inJob = workflow.state === 'running' || workflow.state === 'paused';
+        openButton.hidden = !connected || inJob;
         if (!dialog.open) {
             return;
         }
