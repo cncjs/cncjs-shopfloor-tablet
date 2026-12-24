@@ -167,6 +167,8 @@ export function writtenLinePattern(line) {
 export function createRunTracker(lines, { pendingBefore = 0 } = {}) {
     const sent = lines.map((line, index) => ({ line, index })).filter(({ line }) => isSentLine(line));
     const patterns = sent.map(({ line }) => writtenLinePattern(line));
+    // Each probe line reports one contact ([PRB:...]).
+    const probes = sent.filter(({ line }) => /\bG38\.[2-5]\b/i.test(line)).length;
     const waiting = Array.from({ length: Math.max(0, pendingBefore) }, () => ({ ours: false }));
     let nextOwn = 0;       // the next of the run's lines expected to be written
     let acknowledged = 0;  // the run's lines answered with ok
@@ -227,18 +229,38 @@ export function createRunTracker(lines, { pendingBefore = 0 } = {}) {
         },
 
         /**
+         * @brief Ends a run whose contact reports are still missing.
+         *
+         * Grbl reports a contact before it answers the probe line, but a
+         * controller (or simulator) may answer first and report later, or
+         * not at all. Called once the machine has stopped without the
+         * report: the run fails instead of ending without a result.
+         */
+        giveUpOnReports() {
+            if (!failed && contacts.length < probes) {
+                failed = 'the probe found no contact';
+            }
+        },
+
+        /**
          * @brief Returns how far the run is.
-         * @return { contacts, failed, done, acknowledgedLines }: contacts as
-         *         reported (in the controller's units); done when every line
-         *         was answered or the run failed; acknowledgedLines is the
-         *         number of the run's lines (from the start of lines) that
-         *         were answered with ok
+         * @return { contacts, failed, done, allAnswered, missingContacts, acknowledgedLines }:
+         *         contacts as reported (in the controller's units); done when
+         *         every line was answered and every probe reported its contact,
+         *         or the run failed; allAnswered when every line was answered;
+         *         missingContacts is the number of probes still to report;
+         *         acknowledgedLines is the number of the run's lines (from the
+         *         start of lines) that were answered with ok
          */
         state() {
+            const allAnswered = acknowledged === sent.length;
+            const missingContacts = Math.max(0, probes - contacts.length);
             return {
                 contacts: [...contacts],
                 failed,
-                done: Boolean(failed) || acknowledged === sent.length,
+                done: Boolean(failed) || (allAnswered && missingContacts === 0),
+                allAnswered,
+                missingContacts,
                 acknowledgedLines: acknowledged === 0 ? 0 : sent[acknowledged - 1].index + 1,
             };
         },

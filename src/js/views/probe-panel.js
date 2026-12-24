@@ -12,6 +12,7 @@
 import { $, el } from '../dom.js';
 import { CORNERS, EDGES, OPERATION_LABELS, buildPlan, computeResults } from '../probe/operations.js';
 import { restoreModalLine, toGcodeWithSteps } from '../probe/grbl-dialect.js';
+import { ACTIVE_STATE } from '../controller-state.js';
 import { STOP_HOLD_TIMEOUT, checkReadiness, contactInMm, countProbes, createRunTracker, isProbeInputActive, isSentLine, stopStep } from '../probe/run.js';
 import { canDo } from '../probe/profiles.js';
 import { normalizeJob } from '../probe/job.js';
@@ -482,6 +483,12 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
                 : 'Done.';
         }
         const results = computeResults(run.plan, run.contacts);
+        // Never "Done" without a result: a value that wasn't measured means a contact was missed.
+        if (run.done && !run.failed && results.measures.some(({ value }) => !Number.isFinite(value))) {
+            run.failed = 'the probe found no contact';
+            run.stopNote = MISSED_CONTACT_NOTE;
+            statusLine.textContent = `Stopped: ${run.failed}. ${run.stopNote}`;
+        }
         const rows = results.measures.flatMap(({ label, value }) => [el('dt', {}, label), el('dd', { class: 'mono' }, showLength(value))]);
         measuresList.replaceChildren(...rows);
     }
@@ -507,6 +514,25 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
                 run.tracker.read(message.text);
             }
         }
+        updateRun();
+    }
+
+    /** How long to wait for a late contact report once the machine is idle, ms. */
+    const LATE_REPORT_GRACE = 1000;
+    /** The steps ran, but a contact wasn't reported: what was set from it can't be trusted. */
+    const MISSED_CONTACT_NOTE = 'The steps ran without a reported contact; check the offsets before you continue.';
+
+    /**
+     * @brief Takes the tracker's state into the run and shows it.
+     *
+     * When every line is answered but a contact report is missing, the run
+     * waits for the machine to stop, then a moment more, and fails if the
+     * report still hasn't come.
+     */
+    function updateRun() {
+        if (!run || run.done) {
+            return;
+        }
         const state = run.tracker.state();
         run.contacts = state.contacts.map((report) => contactInMm(report, run.reportInches));
         run.acknowledgedLines = state.acknowledgedLines;
@@ -514,6 +540,18 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         if (state.done) {
             run.done = true;
             tapSeen = false;
+            clearTimeout(run.lateTimer);
+        } else if (state.allAnswered && state.missingContacts > 0 && !run.lateTimer
+            && model.get().machine.activeState === ACTIVE_STATE.IDLE) {
+            const waiting = run;
+            run.lateTimer = setTimeout(() => {
+                if (run === waiting && !run.done) {
+                    run.tracker.giveUpOnReports();
+                    run.stopNote = MISSED_CONTACT_NOTE;
+                    run.lateTimer = 0;
+                    updateRun();
+                }
+            }, LATE_REPORT_GRACE);
         }
         renderResult();
         // When the run ends, everything that was locked during it comes back.
@@ -647,6 +685,10 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
             renderResult();
         } else if (!run || run.done) {
             renderPlan();
+        }
+        // A run waiting for a late contact report gives up once the machine is idle.
+        if (run && !run.done && run.tracker.state().allAnswered) {
+            updateRun();
         }
     });
     model.subscribe(['connection', 'workflow', 'settings'], () => render());
