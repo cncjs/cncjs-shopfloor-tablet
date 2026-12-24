@@ -16,6 +16,9 @@ import { ACTIVE_STATE } from './controller-state.js';
 /** Spindle speed the sheet starts with on a device that has none saved. */
 export const DEFAULT_SPINDLE_SPEED = 10000;
 
+/** Top of the speed slider when the controller does not report a maximum ($30 on Grbl). */
+export const DEFAULT_SPINDLE_MAX = 24000;
+
 /**
  * @brief Reads the spindle and coolant state from the modal state.
  * @param machine - the machine slice of the model
@@ -76,6 +79,60 @@ export function readSpindleSpeed(text, maxSpeed = 0) {
         return { speed: null, problem: `The machine's maximum is ${maxSpeed} rpm ($30).` };
     }
     return { speed: Math.round(value), problem: '' };
+}
+
+/**
+ * @brief Tells which spindle and coolant buttons fit the machine's state.
+ *
+ * A button that would send what the machine is already doing is off:
+ * Start only while the spindle is off, Stop only while it runs, Flood or
+ * Mist only while that coolant is off, Off only while some coolant is on.
+ * While the spindle runs, the speed slider changes the speed directly.
+ *
+ * @param state - from spindleState()
+ * @param allowed - from spindleAvailability(): false turns everything off
+ * @return { start, stop, liveSpeed, flood, mist, coolantOff } as booleans
+ */
+export function spindleControls(state, allowed) {
+    return {
+        start: allowed && !state.on,
+        stop: allowed && state.on,
+        liveSpeed: allowed && state.on,
+        flood: allowed && !state.flood,
+        mist: allowed && !state.mist,
+        coolantOff: allowed && (state.flood || state.mist),
+    };
+}
+
+/**
+ * @brief Works out the speed slider's range.
+ * @param maxSpeed - the controller's maximum (Grbl $30), or 0 when unknown
+ * @param minSpeed - the controller's minimum (Grbl $31), or 0
+ * @param speeds - other speeds the slider must reach (running, saved)
+ * @return { min, max, step }: 100 rpm steps, or 10 for a small range
+ */
+export function spindleSliderRange(maxSpeed = 0, minSpeed = 0, speeds = []) {
+    const known = maxSpeed > 0;
+    const top = known ? maxSpeed : Math.max(DEFAULT_SPINDLE_MAX, ...speeds.filter((v) => Number.isFinite(v)));
+    const step = top >= 5000 ? 100 : 10;
+    const bottom = Math.max(step, Math.ceil((minSpeed > 0 ? minSpeed : 0) / step) * step);
+    return { min: Math.min(bottom, top), max: top, step };
+}
+
+/**
+ * @brief Builds the G-code that changes the speed of the running spindle.
+ *
+ * Keeps the direction it runs in: M3 for clockwise, M4 for counter-clockwise.
+ *
+ * @param state - from spindleState(); the spindle must be on
+ * @param speed - the new speed, rpm
+ * @return the lines to send, or [] when the spindle is off
+ */
+export function spindleSpeedCommands(state, speed) {
+    if (!state.on) {
+        return [];
+    }
+    return [`${state.direction === 'ccw' ? 'M4' : 'M3'} S${Math.round(speed)}`];
 }
 
 /**
