@@ -26,7 +26,7 @@ import { mountProbeProfiles } from './views/probe-profiles.js';
 import { mountProbePanel } from './views/probe-panel.js';
 import { mountSpindleSheet } from './views/spindle-sheet.js';
 
-export const VERSION = '3.0.0-alpha.2'; // keep in step with package.json (test/package.test.js)
+export const VERSION = '3.0.0-alpha.3'; // keep in step with package.json (test/package.test.js)
 
 /**
  * @brief Shows a message that stops the app, e.g. when the server cannot be reached.
