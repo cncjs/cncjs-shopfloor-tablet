@@ -14,7 +14,7 @@ A simple, touch-friendly UI for [cncjs](https://github.com/cncjs/cncjs) on phone
 - **Files.** Browse the cncjs watch folder, load a program, and upload, rename and delete files.
 - **MDI.** A command line with a G-code keyboard, command history, cncjs macros, and the controller's messages, with Grbl errors and alarms explained.
 - **Probe.** Z surface, edges, corners (outside the stock or inside a pocket) and bore centers, with your touch plate, 3D probe or needle set up once. A picture and a step list show what will happen; every touch is made twice, fast and then slowly, and the result can set the work offset. See [Probing](#probing).
-- **Settings.** Color mode (follows cncjs, or light, dark or system), position and message colors, jog steps and feeds, confirmations, and what to show when cncjs can't be reached. Full screen is a button in the header; it stays on after switching apps.
+- **Settings.** Color mode (follows cncjs, or light, dark or system), position and message colors, jog steps and feeds, confirmations, and what to show when cncjs can't be reached. Full screen is a button in the header; it stays on after switching apps. While a job runs or is paused, the screen stays on (needs HTTPS, see installing as an app).
 - **App install.** Over HTTPS it can be installed as an app (PWA). When the cncjs server goes away, it shows an offline page and comes back by itself.
 
 ## Requirements

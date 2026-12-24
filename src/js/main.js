@@ -20,6 +20,7 @@ import { mountMdiPanel } from './views/mdi-panel.js';
 import { createOfflineFallback, readCncjsOfflineFallback } from './server-watch.js';
 import { registerServiceWorker, createInstaller } from './pwa.js';
 import { createFullscreen } from './fullscreen.js';
+import { createWakeLock, wantsScreenOn } from './wake-lock.js';
 import { createProbeStore } from './probe/store.js';
 import { mountProbeProfiles } from './views/probe-profiles.js';
 import { mountProbePanel } from './views/probe-panel.js';
@@ -97,6 +98,10 @@ async function boot() {
     const profilesUi = mountProbeProfiles({ store: probeStore, confirm, router, model });
     mountProbePanel({ model, connection, store: probeStore, profilesUi, confirm, router, settings });
     mountSpindleSheet({ model, connection, settings, confirm });
+
+    // Keep the screen on while a job runs or is paused.
+    const wakeLock = createWakeLock();
+    model.subscribe(['workflow'], (workflow) => wakeLock.set(wantsScreenOn(workflow.state)));
     // The offline page: follows .cncrc connectionRecovery.offlineFallback unless this device says otherwise.
     // cncjs's setting is read now, while the server is up; it is needed when the server is gone.
     let cncjsOfflineFallback = null;
