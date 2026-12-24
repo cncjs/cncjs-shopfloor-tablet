@@ -167,6 +167,7 @@
                 <span class="label modal-label">Modal state</span>
                 <span id="run-modal" class="mono modal-line"></span>
                 <span id="run-actual" class="label mono modal-actual" title="What the machine is doing now, overrides included"></span>
+                <button id="spindle-open" type="button" class="btn small modal-spindle" title="Spindle and coolant" hidden>Spindle</button>
             </section>
             <div id="run-empty" class="row run-empty">
                 <span class="grow label">No program loaded</span>
@@ -536,6 +537,38 @@
                 <button type="submit" value="close" class="btn small">Close</button>
             </div>
             <div id="macros-grid" class="macros-grid"></div>
+        </form>
+    </dialog>
+
+    <dialog id="spindle-dialog" class="sheet" aria-labelledby="spindle-title">
+        <form method="dialog" class="stack" novalidate>
+            <div class="row">
+                <h2 id="spindle-title" class="panel-heading grow" style="font-size: 20px">Spindle and coolant</h2>
+                <button type="submit" value="close" class="btn small">Close</button>
+            </div>
+            <p id="spindle-status" class="mono" style="margin: 0"></p>
+            <p id="spindle-lock" class="label" style="margin: 0" hidden></p>
+            <div class="stack">
+                <h3 class="profile-group">Spindle</h3>
+                <div class="row">
+                    <label class="grow setting-label" for="spindle-speed">Speed (rpm)</label>
+                    <input id="spindle-speed" class="field mono" inputmode="numeric" autocomplete="off" style="width: 120px; text-align: right">
+                </div>
+                <p id="spindle-speed-note" class="label" style="margin: 0"></p>
+                <div class="row">
+                    <button id="spindle-start" type="button" class="btn large grow">Start clockwise (M3)</button>
+                    <button id="spindle-stop" type="button" class="btn large grow">Stop (M5)</button>
+                </div>
+            </div>
+            <div class="stack">
+                <h3 class="profile-group">Coolant</h3>
+                <div class="row">
+                    <button id="coolant-flood" type="button" class="btn large grow">Flood (M8)</button>
+                    <button id="coolant-mist" type="button" class="btn large grow">Mist (M7)</button>
+                    <button id="coolant-off" type="button" class="btn large grow">Off (M9)</button>
+                </div>
+                <p class="label" style="margin: 0">Mist needs a controller built with it; Grbl answers error:20 otherwise.</p>
+            </div>
         </form>
     </dialog>
 

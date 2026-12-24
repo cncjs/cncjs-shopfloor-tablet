@@ -2184,3 +2184,10 @@ dialog.sheet::backdrop {
 [data-layout="phone"] .gcode-list {
     font-size: 12px;
 }
+
+/* ---------- Spindle button on the modal state card ---------- */
+
+.modal-spindle {
+    margin-left: auto;
+    align-self: center;
+}
