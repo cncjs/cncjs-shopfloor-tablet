@@ -14,6 +14,7 @@ import {
     canCancelJog, setWorkPositionCommand, gotoCommands, isRotary, axisUnits, unitLabel
 } from '../jog.js';
 import { calculatorWith, currentValue, press } from '../rpn.js';
+import { createContinuousJog, HOLD_DELAY_MS } from '../continuous-jog.js';
 
 const AXES = ['X', 'Y', 'Z', 'A', 'B', 'C'];
 
@@ -365,7 +366,8 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         const feed = (mm) => (units === 'in' ? Math.round((mm / MM_PER_INCH) * 10) / 10 : mm);
         const rotary = shownAxes().filter(isRotary);
         feedLabel.textContent = `Tap a position to set it or go to it. Jog feed ${feed(s.jogFeedXY)} ${feedUnits}, Z ${feed(s.jogFeedZ)} ${feedUnits}`
-            + (rotary.length ? `, ${rotary.join(', ')} ${s.jogFeedRotary}°/min.` : '.');
+            + (rotary.length ? `, ${rotary.join(', ')} ${s.jogFeedRotary}°/min.` : '.')
+            + (s.jogContinuous && current().type === 'Grbl' ? ' Hold an arrow to jog until you let go.' : '');
         for (const button of diagonalButtons) {
             button.classList.toggle('invisible', !s.jogDiagonals);
         }
@@ -439,8 +441,90 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         renderUnits();
     }
 
+    // ---------- Hold to jog (Grbl) ----------
+
+    const holdJog = createContinuousJog({
+        write: (line) => connection.writeln(line),
+        cancel: () => connection.command('jogCancel'),
+    });
+    let holdTimer = null;
+    let holdButton = null;
+    let skipClick = false;   // the click after a hold must not add a step
+
+    /**
+     * @brief Tells whether a press may turn into a continuous jog now.
+     */
+    function canHold() {
+        const { type, availability } = current();
+        return settings.get().jogContinuous && type === 'Grbl' && availability.canJog;
+    }
+
+    /**
+     * @brief Ends a press: forgets a pending hold, stops a continuous jog.
+     */
+    function endHold() {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        holdButton?.classList.remove('holding');
+        holdButton = null;
+        holdJog.stop();
+    }
+
+    /**
+     * @brief Starts jogging continuously in a button's direction.
+     * @param button - the held jog button
+     */
+    function beginHold(button) {
+        holdTimer = null;
+        if (!canHold()) {
+            return;
+        }
+        const s = settings.get();
+        const direction = parseJog(button.dataset.jog, 1);
+        const axes = Object.keys(direction);
+        const rotaryOnly = axes.every(isRotary);
+        const feedMm = axes.includes('Z') ? s.jogFeedZ : s.jogFeedXY;
+        skipClick = true;
+        holdButton = button;
+        button.classList.add('holding');
+        holdJog.start(direction, { feedMm, feedDeg: s.jogFeedRotary, rotaryOnly });
+    }
+
+    for (const button of jogButtons) {
+        button.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0 || !canHold()) {
+                return;
+            }
+            endHold();
+            skipClick = false;
+            button.setPointerCapture?.(event.pointerId);
+            holdTimer = setTimeout(() => beginHold(button), HOLD_DELAY_MS);
+        });
+        for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            button.addEventListener(name, endHold);
+        }
+        // A long press must not open the browser's menu over the button.
+        button.addEventListener('contextmenu', (event) => {
+            if (settings.get().jogContinuous) {
+                event.preventDefault();
+            }
+        });
+    }
+
+    // Stop when the page goes to the background or loses focus while held.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            endHold();
+        }
+    });
+    window.addEventListener('blur', endHold);
+
     for (const button of jogButtons) {
         button.addEventListener('click', () => {
+            if (skipClick) {
+                skipClick = false;
+                return;
+            }
             const { type, units } = current();
             const s = settings.get();
             const rotary = isRotary(button.dataset.jog[0]);
@@ -545,6 +629,10 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
     // ---------- Wiring ----------
 
     model.subscribe(['machine'], () => {
+        if (holdJog.active() && !current().availability.canJog) {
+            // Alarm (a limit switch), or the machine left Jog/Idle: stop sending.
+            endHold();
+        }
         renderDro();
         renderWcs();
         renderAvailability();
@@ -553,6 +641,9 @@ export function mountJogPanel({ model, connection, settings, confirm, root = doc
         }
     });
     model.subscribe(['workflow', 'connection'], () => {
+        if (holdJog.active() && !current().availability.canJog) {
+            endHold();
+        }
         renderDro();
         renderWcs();
         renderAvailability();

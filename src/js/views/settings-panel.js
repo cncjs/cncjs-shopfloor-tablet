@@ -72,6 +72,7 @@ export function mountSettingsPanel({
     const feedXYInput = $('#jog-feed-xy', root);
     const feedZInput = $('#jog-feed-z', root);
     const diagonalsToggle = $('#jog-diagonals', root);
+    const continuousToggle = $('#jog-continuous', root);
     const confirmZeroToggle = $('#confirm-zero', root);
     const confirmMacrosToggle = $('#confirm-macros', root);
     const recentShownInput = $('#mdi-recent-shown', root);
@@ -97,6 +98,7 @@ export function mountSettingsPanel({
     });
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
     diagonalsToggle.addEventListener('click', () => settings.update({ jogDiagonals: !settings.get().jogDiagonals }));
+    continuousToggle.addEventListener('click', () => settings.update({ jogContinuous: !settings.get().jogContinuous }));
     confirmZeroToggle.addEventListener('click', () => settings.update({ confirmZero: !settings.get().confirmZero }));
     confirmMacrosToggle.addEventListener('click', () => settings.update({ confirmMacros: !settings.get().confirmMacros }));
     recentShownInput.addEventListener('change', () => {
@@ -333,6 +335,7 @@ export function mountSettingsPanel({
             }
         }
         diagonalsToggle.setAttribute('aria-checked', s.jogDiagonals ? 'true' : 'false');
+        continuousToggle.setAttribute('aria-checked', s.jogContinuous ? 'true' : 'false');
         confirmZeroToggle.setAttribute('aria-checked', s.confirmZero ? 'true' : 'false');
         confirmMacrosToggle.setAttribute('aria-checked', s.confirmMacros ? 'true' : 'false');
         clearHistoryButton.disabled = s.mdiHistory.length === 0;

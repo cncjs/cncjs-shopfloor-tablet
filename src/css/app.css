@@ -717,6 +717,17 @@ input[type="checkbox"] {
     height: 64px;
     padding: 0;
     font-size: 17px;
+    /* Hold to jog: no text selection, callout or double-tap zoom on a long press. */
+    -webkit-touch-callout: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+/* Held down and jogging continuously. */
+.jog-btn.holding {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
 }
 
 /* Empty on purpose: a gap between Z+ and Z- makes it harder to hit the wrong one. */

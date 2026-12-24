@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     jogFeedZ: 300,
     // Diagonal jog buttons move two axes at once; off by default, as in v2.
     jogDiagonals: false,
+    // Hold a jog button to move until released (Grbl, see continuous-jog.js); off by default.
+    jogContinuous: false,
     // Rotary axes (A, B, C): steps in degrees, feed in degrees/min.
     rotarySteps: [1, 5, 15, 90],
     rotaryStep: 5,
