@@ -85,7 +85,7 @@ async function boot() {
     colorMode.refreshFromCncjs();
 
     const connection = new CncConnection({ io: window.io, model });
-    mountHeader({ model, connection });
+    mountHeader({ model, connection, fullscreen, settings });
     mountConnectPanel({ model, connection, settings });
     const confirm = createConfirm();
     const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token });
@@ -102,7 +102,7 @@ async function boot() {
     let cncjsOfflineFallback = null;
     const isControlled = () => Boolean(window.navigator.serviceWorker?.controller);
     const offline = { getCncjsValue: () => cncjsOfflineFallback, isControlled };
-    mountSettingsPanel({ model, connection, settings, installer, fullscreen, offline, version: VERSION });
+    mountSettingsPanel({ model, connection, settings, installer, offline, version: VERSION });
     readCncjsOfflineFallback('/').then((value) => {
         cncjsOfflineFallback = value;
         settings.update({}); // refresh the explanation in Settings

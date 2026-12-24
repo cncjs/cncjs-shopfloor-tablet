@@ -1,7 +1,8 @@
 /*
  * Settings panel: color mode, position and message colors, axes, jogging (step sizes, feeds, diagonal
  * buttons, confirmations), MDI (confirm macros), the connection (Disconnect, Close port,
- * Connect automatically), full screen, the offline page and installing.
+ * Connect automatically), the offline page and installing. Full screen is
+ * switched from the header (views/header.js).
  */
 
 import { $, $$, el } from '../dom.js';
@@ -46,13 +47,12 @@ const COLOR_MODE_CHOICES = [
  * @param options.connection - the cncjs connection
  * @param options.settings - the settings store
  * @param options.installer - the installer from createInstaller()
- * @param options.fullscreen - the full screen controller from createFullscreen()
  * @param options.offline - { getCncjsValue(), isControlled() } for the offline page choice
  * @param options.version - the version of this UI, shown at the bottom
  * @param options.root - the document
  */
 export function mountSettingsPanel({
-    model, connection, settings, installer, fullscreen, version,
+    model, connection, settings, installer, version,
     offline = { getCncjsValue: () => null, isControlled: () => false }, root = document
 }) {
     const offlineSeg = $('#offline-fallback-seg', root);
@@ -67,8 +67,6 @@ export function mountSettingsPanel({
     const closePortButton = $('#settings-close-port', root);
     const disconnectNote = $('#settings-disconnect-note', root);
     const autoToggle = $('#settings-auto-connect', root);
-    const fullscreenToggle = $('#fullscreen-toggle', root);
-    const fullscreenHint = $('#fullscreen-hint', root);
     const metricStepsInput = $('#metric-steps', root);
     const imperialStepsInput = $('#imperial-steps', root);
     const feedXYInput = $('#jog-feed-xy', root);
@@ -98,7 +96,6 @@ export function mountSettingsPanel({
         window.location.hash = '#/connect';
     });
     autoToggle.addEventListener('click', () => settings.update({ autoConnect: !settings.get().autoConnect }));
-    fullscreenToggle.addEventListener('click', () => fullscreen.setEnabled(!settings.get().fullscreen));
     diagonalsToggle.addEventListener('click', () => settings.update({ jogDiagonals: !settings.get().jogDiagonals }));
     confirmZeroToggle.addEventListener('click', () => settings.update({ confirmZero: !settings.get().confirmZero }));
     confirmMacrosToggle.addEventListener('click', () => settings.update({ confirmMacros: !settings.get().confirmMacros }));
@@ -342,17 +339,6 @@ export function mountSettingsPanel({
     }
 
     /**
-     * @brief Shows the full screen setting, or why it is not available.
-     */
-    function renderFullscreen() {
-        fullscreenToggle.setAttribute('aria-checked', settings.get().fullscreen ? 'true' : 'false');
-        if (!fullscreen.supported) {
-            fullscreenToggle.hidden = true;
-            fullscreenHint.textContent = 'This browser does not allow web pages to go full screen.';
-        }
-    }
-
-    /**
      * @brief Shows whether and how the app can be installed.
      */
     function renderInstall() {
@@ -364,7 +350,6 @@ export function mountSettingsPanel({
     settings.subscribe(renderColorMode);
     settings.subscribe(renderPositionColors);
     settings.subscribe(renderAutoConnect);
-    settings.subscribe(renderFullscreen);
     settings.subscribe(renderJogging);
     settings.subscribe(renderAxes);
     settings.subscribe(renderOfflineFallback);
@@ -375,7 +360,6 @@ export function mountSettingsPanel({
     renderColorMode();
     renderPositionColors();
     renderAutoConnect();
-    renderFullscreen();
     renderJogging();
     renderAxes();
     renderOfflineFallback();
