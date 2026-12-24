@@ -160,3 +160,44 @@ test('the modal state is put back after the reset', () => {
     assert.equal(restoreModalLine({ distance: 'G91', units: 'G20', wcs: 'G54' }), 'G91 G20 G54');
     assert.equal(restoreModalLine({}), 'G90 G21');
 });
+
+test('a run waits for a contact reported after the ok, and fails if none comes', () => {
+    const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
+    // A controller that answers each line at once and reports the contact later.
+    const late = createRunTracker(lines);
+    lines.filter(isSentLine).forEach((line) => {
+        late.write(line.replace(/\[[^\]]*\]/g, '-1.5'));
+        late.read('ok');
+    });
+    let state = late.state();
+    assert.equal(state.allAnswered, true);
+    assert.equal(state.missingContacts, 2);
+    assert.equal(state.done, false, 'not done without the contacts');
+    late.read('[PRB:0.000,0.000,-60.100:1]');
+    late.read('[PRB:0.000,0.000,-60.000:1]');
+    state = late.state();
+    assert.equal(state.done, true);
+    assert.equal(state.failed, '');
+    assert.equal(state.contacts.length, 2);
+
+    // One that never reports the second contact: given up once the machine stops.
+    const missing = createRunTracker(lines);
+    lines.filter(isSentLine).forEach((line) => {
+        missing.write(line.replace(/\[[^\]]*\]/g, '-1.5'));
+        missing.read('ok');
+    });
+    missing.read('[PRB:0.000,0.000,-60.100:1]');
+    assert.equal(missing.state().missingContacts, 1);
+    missing.giveUpOnReports();
+    assert.equal(missing.state().done, true);
+    assert.equal(missing.state().failed, 'the probe found no contact');
+});
+
+test('giving up changes nothing once every contact was reported', () => {
+    const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
+    const tracker = createRunTracker(lines);
+    play(tracker, lines, [{ x: 0, y: 0, z: -60.1 }, { x: 0, y: 0, z: -60 }]);
+    tracker.giveUpOnReports();
+    assert.equal(tracker.state().failed, '');
+    assert.equal(tracker.state().done, true);
+});
