@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinPath, parentPath, pathSegments, pathCrumbs, arrangeEntries, formatSize, formatDate, loadAvailability } from '../src/js/files.js';
+import { joinPath, parentPath, pathSegments, pathCrumbs, planUploads, listNames, arrangeEntries, formatSize, formatDate, loadAvailability } from '../src/js/files.js';
 
 test('paths are relative to the watch folder', () => {
     assert.equal(joinPath('', 'a.nc'), 'a.nc');
@@ -54,4 +54,12 @@ test('the folder path starts at ./ and every part opens its folder', () => {
         { label: '2026/', path: 'jobs/2026' },
         { label: 'pcb', path: 'jobs/2026/pcb' }
     ]);
+});
+
+test('files chosen for upload split into new ones and ones already there', () => {
+    const top = [{ type: 'f', name: 'a.nc' }, { type: 'd', name: 'b.nc' }, { type: 'f', name: 'c.nc' }];
+    assert.deepEqual(planUploads(['c.nc', 'b.nc', 'd.nc', 'a.nc'], top), { existing: ['c.nc', 'a.nc'], fresh: ['b.nc', 'd.nc'] });
+    assert.deepEqual(planUploads(['x.nc'], undefined), { existing: [], fresh: ['x.nc'] });
+    assert.equal(listNames(['a', 'b']), 'a, b');
+    assert.equal(listNames(['1', '2', '3', '4', '5', '6', '7']), '1, 2, 3, 4, 5 …');
 });

@@ -127,6 +127,30 @@ export function formatDate(mtime, now = new Date()) {
 }
 
 /**
+ * @brief Splits files chosen for upload into new ones and ones already there.
+ * @param names - the names of the chosen files
+ * @param top - the entries at the top of the watch folder
+ * @return { existing, fresh }: names, in the order chosen
+ */
+export function planUploads(names, top) {
+    const there = new Set((top || []).filter((entry) => entry.type === 'f').map((entry) => entry.name));
+    return {
+        existing: names.filter((name) => there.has(name)),
+        fresh: names.filter((name) => !there.has(name)),
+    };
+}
+
+/**
+ * @brief Joins names for a sentence: 'a, b, c' or 'a, b, c, d, e …' when there are many.
+ * @param names - the names
+ * @param most - how many to show before the ellipsis
+ * @return the text
+ */
+export function listNames(names, most = 5) {
+    return names.length > most ? `${names.slice(0, most).join(', ')} …` : names.join(', ');
+}
+
+/**
  * @brief Tells whether a file can be loaded now.
  *
  * cncjs stops the workflow when a file is loaded, so loading is refused
