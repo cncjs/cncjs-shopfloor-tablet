@@ -526,8 +526,9 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
      * @brief Takes the tracker's state into the run and shows it.
      *
      * When every line is answered but a contact report is missing, the run
-     * waits for the machine to stop, then a moment more, and fails if the
-     * report still hasn't come.
+     * waits for the machine to stay idle for a moment, and fails if the
+     * report still hasn't come. If the machine moves again in between (a
+     * simulator may report Idle between moves), the wait starts over.
      */
     function updateRun() {
         if (!run || run.done) {
@@ -537,20 +538,28 @@ export function mountProbePanel({ model, connection, store, profilesUi, confirm,
         run.contacts = state.contacts.map((report) => contactInMm(report, run.reportInches));
         run.acknowledgedLines = state.acknowledgedLines;
         run.failed = state.failed;
+        const idle = model.get().machine.activeState === ACTIVE_STATE.IDLE;
         if (state.done) {
             run.done = true;
             tapSeen = false;
             clearTimeout(run.lateTimer);
-        } else if (state.allAnswered && state.missingContacts > 0 && !run.lateTimer
-            && model.get().machine.activeState === ACTIVE_STATE.IDLE) {
+        } else if (run.lateTimer && !idle) {
+            // Moving again: the report may still come at the end of the move.
+            clearTimeout(run.lateTimer);
+            run.lateTimer = 0;
+        } else if (state.allAnswered && state.missingContacts > 0 && !run.lateTimer && idle) {
             const waiting = run;
             run.lateTimer = setTimeout(() => {
-                if (run === waiting && !run.done) {
+                if (run !== waiting || run.done) {
+                    return;
+                }
+                run.lateTimer = 0;
+                // Still idle after the grace: the report isn't coming.
+                if (model.get().machine.activeState === ACTIVE_STATE.IDLE) {
                     run.tracker.giveUpOnReports();
                     run.stopNote = MISSED_CONTACT_NOTE;
-                    run.lateTimer = 0;
-                    updateRun();
                 }
+                updateRun();
             }, LATE_REPORT_GRACE);
         }
         renderResult();
