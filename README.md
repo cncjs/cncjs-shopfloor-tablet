@@ -1,6 +1,21 @@
 # cncjs-shopfloor-tablet
 
-A simple, touch-friendly UI for [cncjs](https://github.com/cncjs/cncjs) on phones and tablets, for setting up and running jobs on the shop floor.
+**A touch screen for your CNC machine.** The shopfloor tablet puts what you need at the machine on a phone or a tablet: jog, set your zero, probe, load a program and run it, with big buttons and digits you can read from a step away. It works with [cncjs](https://github.com/cncjs/cncjs), next to its full interface.
+
+<p align="center">
+  <img src="docs/images/readme-tablet.png" alt="The Machine tab on a tablet in landscape: positions, jog buttons, the loaded program with its toolpath, Start and the overrides" width="70%">
+  &nbsp;
+  <img src="docs/images/readme-phone.png" alt="The Jog tab on a phone in portrait" width="20%">
+</p>
+
+## Why
+
+The full cncjs interface is made for a desk: many widgets, small targets, a mouse. At the machine you stand, often with dusty hands, and cncjs may run on a Raspberry Pi in a cabinet. The shopfloor tablet is the part of cncjs you need there, sized for fingers:
+
+- **Set up at the machine.** Jog, zero and probe where you can see the tool, instead of walking back and forth to a computer.
+- **Run and watch from anywhere in the shop.** Start, pause and follow a job from a tablet on the enclosure, or the phone in your pocket.
+- **Hard to get wrong.** Controls lock while a job runs or is paused, zeroing and starting the spindle ask first, and a dropped connection stops a held jog within half a second.
+- **One machine, many screens.** It runs next to the full cncjs interface, not instead of it, and every screen sees the same machine.
 
 **New here? Read the [user guide](docs/README.md)**: installing, the screen, jogging, running jobs, probing and settings, with screenshots.
 
