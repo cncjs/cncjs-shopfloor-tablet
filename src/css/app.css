@@ -220,9 +220,13 @@ select {
     align-items: center;
     justify-content: center;
     gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 2px;
     color: var(--muted);
     font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
     text-decoration: none;
 }
 
