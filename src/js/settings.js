@@ -65,6 +65,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     confirmMacros: true,
     // Files panel order: 'date' (newest first) or 'name'.
     filesSort: 'date',
+    // Files panel: the folder last open, relative to the watch folder ('' is the top).
+    filesFolder: '',
     // Probe tab: the last choices (probe, operation, sizes in mm, ...), see probe/job.js.
     probeJob: null,
     // Ask before Zero buttons change the work offset and before moving to X0 Y0.

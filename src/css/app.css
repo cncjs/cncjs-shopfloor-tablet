@@ -1124,12 +1124,53 @@ dialog.sheet::backdrop {
     white-space: nowrap;
 }
 
+/*
+ * The folder path: "./jobs/2026/pcb", each part a button that opens its
+ * folder, the last one the open folder. A long path scrolls sideways and
+ * shows its end.
+ */
 .files-path {
+    display: flex;
+    align-items: center;
     min-width: 0;
-    overflow: hidden;
     font-size: 14px;
     white-space: nowrap;
-    text-overflow: ellipsis;
+}
+
+.files-crumbs {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.files-crumbs::-webkit-scrollbar {
+    display: none;
+}
+
+.files-crumb {
+    flex: none;
+    min-height: 40px;
+    padding: 0 1px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.files-crumb:hover {
+    background: var(--surface-2);
+}
+
+.files-crumb[aria-current="location"] {
+    color: var(--text);
+    cursor: default;
+}
+
+.files-crumb[aria-current="location"]:hover {
+    background: none;
 }
 
 .files-loaded-text {
@@ -2257,4 +2298,9 @@ dialog.sheet::backdrop {
 .modal-spindle {
     margin-left: auto;
     align-self: center;
+}
+
+/* On a phone the upload button shows its icon only, leaving room for the folder path. */
+[data-layout="phone"] #files-upload-label {
+    display: none;
 }
