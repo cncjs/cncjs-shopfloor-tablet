@@ -33,7 +33,7 @@ test('the probe input is read from Grbl\'s Pn: field', () => {
     assert.equal(isProbeInputActive(normalizeControllerState('Marlin', {})), false);
 });
 
-test('probing may start only when the machine is ready', () => {
+test('[PRB-04] probing may start only when the machine is ready', () => {
     assert.deepEqual(checkReadiness(ready), { blocking: [], notes: [] });
     assert.match(checkReadiness({ ...ready, connected: false }).blocking[0], /Connect/);
     assert.match(checkReadiness({ ...ready, controllerType: 'Marlin' }).blocking[0], /Grbl for now; this machine runs Marlin/);
@@ -45,7 +45,7 @@ test('probing may start only when the machine is ready', () => {
     assert.deepEqual(checkReadiness({ ...ready, planProblems: ['Choose an edge.'] }).blocking, ['Choose an edge.']);
 });
 
-test('a probe that needs a connection test waits for a touch', () => {
+test('[PRB-03] a probe that needs a connection test waits for a touch', () => {
     assert.match(checkReadiness({ ...ready, profile: plate }).blocking[0], /touch the plate to the tool/);
     assert.deepEqual(checkReadiness({ ...ready, profile: plate, tapSeen: true }).blocking, []);
     const needle = normalizeProfile({ kind: 'needle', checkContinuity: true, conductiveOnly: true });
@@ -129,7 +129,7 @@ test('replies to lines written before the run are not taken for the run\'s', () 
     assert.equal(tracker.state().acknowledgedLines, lines.indexOf('G21') + 1);
 });
 
-test('an alarm or a failed probe stops the run, whoever caused it', () => {
+test('[PRB-14] an alarm or a failed probe stops the run, whoever caused it', () => {
     const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
     const alarm = createRunTracker(lines);
     alarm.read('ALARM:4');
@@ -161,7 +161,7 @@ test('the modal state is put back after the reset', () => {
     assert.equal(restoreModalLine({}), 'G90 G21');
 });
 
-test('a run waits for a contact reported after the ok, and fails if none comes', () => {
+test('[PRB-15] a run waits for a contact reported after the ok, and fails if none comes', () => {
     const lines = toGcode(buildPlan('z', probe3d, { wcs: 'G54' }));
     // A controller that answers each line at once and reports the contact later.
     const late = createRunTracker(lines);

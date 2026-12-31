@@ -19,7 +19,7 @@ test('lines and rapids are recorded with their program line, blank lines not cou
     assert.deepEqual(p.cutBounds, { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 20, z: 0 } });
 });
 
-test('inches, relative moves and G92 are followed', () => {
+test('[TPV-06] inches, relative moves and G92 are followed', () => {
     const p = parseProgram('G20\nG1 X1\nG91\nG1 X1\nG90 G21\nG92 X0\nG1 X10');
     const ends = [];
     for (let i = 0; i < p.count; i++) ends.push(p.coords[i * 6 + 3]);
@@ -27,7 +27,7 @@ test('inches, relative moves and G92 are followed', () => {
     assert.ok(close(ends[2], 60.8), `G92 X0 at 50.8, then X10 → 60.8 (got ${ends[2]})`);
 });
 
-test('arcs: IJK quarter circle and R form reach the end with the bulge in the box', () => {
+test('[TPV-06] arcs: IJK quarter circle and R form reach the end with the bulge in the box', () => {
     const p = parseProgram('G17 G1 X10 Y0\nG3 X0 Y10 I-10 J0');
     assert.ok(p.count > 10);
     const last = p.count - 1;
@@ -46,7 +46,7 @@ test('G53, G28 and comment-only lines do not draw', () => {
     assert.deepEqual([...p.lines], [3]);
 });
 
-test('the fit check moves the program into machine coordinates', () => {
+test('[TPV-03] the fit check moves the program into machine coordinates', () => {
     const travel = { x: 300, y: 300, z: 80 };
     const bounds = { min: { x: 0, y: 0, z: -3 }, max: { x: 100, y: 50, z: 5 } };
     assert.deepEqual(checkFit(bounds, { travel, workOffset: { x: -150, y: -100, z: -40 } }), { fits: true, over: [] });
@@ -58,7 +58,7 @@ test('the fit check moves the program into machine coordinates', () => {
     assert.equal(grblTravel({ settings: { $130: '300' } }), null);
 });
 
-test('the size line gives the cut size, Z range and the fit', async () => {
+test('[TPV-03] the size line gives the cut size, Z range and the fit', async () => {
     const { describeProgramSize } = await import('../src/js/views/run-panel.js');
     const parsed = parseProgram('G0 Z5\nG1 Z-1.5 F300\nG1 X80 Y40\nG0 Z5');
     assert.deepEqual(describeProgramSize(parsed, null, 'mm'), { text: '80.0 × 40.0 mm, Z \u22121.50 to 5.00', fitText: '', fits: null });

@@ -36,7 +36,7 @@ test("cncjs's language is read from localStorage, else the cookie", () => {
     assert.equal(readCncjsLanguage(win(null, '')), '');
 });
 
-test('t() translates, falls back to English, fills placeholders and picks plurals', () => {
+test('[I18N-04] t() translates, falls back to English, fills placeholders and picks plurals', () => {
     setLanguage('de', { Stop: 'Stopp', 'Line {{n}}': 'Zeile {{n}}', '{{count}} lines_one': 'eine Zeile', '{{count}} lines_other': '{{count}} Zeilen' },
         { '{{count}} lines_one': '{{count}} line', '{{count}} lines_other': '{{count}} lines' });
     assert.equal(t('Stop'), 'Stopp');
@@ -57,13 +57,13 @@ test('the extractor finds page texts outside code and t() keys in scripts', () =
     assert.deepEqual([...plurals], ['{{count}} lines']);
 });
 
-test('en.json lists every text (run node tools/extract-texts.mjs after changing texts)', () => {
+test('[I18N-02] en.json lists every text (run node tools/extract-texts.mjs after changing texts)', () => {
     const current = JSON.parse(readFileSync(new URL('../src/locales/en.json', import.meta.url)));
     const built = buildEnglish();
     assert.deepEqual(Object.keys(current).sort(), Object.keys(built).sort());
 });
 
-test('every translation file is valid JSON with only known texts and the same placeholders', () => {
+test('[I18N-01] every translation file is valid JSON with only known texts and the same placeholders', () => {
     const english = JSON.parse(readFileSync(new URL('../src/locales/en.json', import.meta.url)));
     const dir = new URL('../src/locales/', import.meta.url);
     const placeholders = (text) => [...String(text).matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort().join(',');

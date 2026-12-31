@@ -12,7 +12,7 @@ test('the spindle and coolant state comes from the modal state', () => {
     assert.equal(spindleState(undefined).on, false);
 });
 
-test('nothing is sent during a job, in alarm or while the machine is busy', () => {
+test('[SPN-09] nothing is sent during a job, in alarm or while the machine is busy', () => {
     const idle = { workflow: 'idle', activeState: 'Idle', connected: true };
     assert.equal(spindleAvailability(idle).allowed, true);
     assert.equal(spindleAvailability({ ...idle, activeState: '' }).allowed, true, 'Marlin reports no state');
@@ -50,7 +50,7 @@ test('each button sends its M code', () => {
     assert.deepEqual(spindleCommands('other'), []);
 });
 
-test('only the buttons that change something are on', () => {
+test('[SPN-06] only the buttons that change something are on', () => {
     const off = spindleState({ modal: { spindle: 'M5', coolant: 'M9' } });
     const running = spindleState({ modal: { spindle: 'M3', coolant: 'M8' }, spindle: 12000 });
     assert.deepEqual(spindleControls(off, true),
@@ -63,7 +63,7 @@ test('only the buttons that change something are on', () => {
     assert.ok(Object.values(spindleControls(running, false)).every((v) => v === false), 'all off when not allowed');
 });
 
-test('the speed slider spans $31 to $30, else up to 24000 or a higher known speed', () => {
+test('[SPN-11] the speed slider spans $31 to $30, else up to 24000 or a higher known speed', () => {
     assert.deepEqual(spindleSliderRange(24000, 0), { min: 100, max: 24000, step: 100 });
     assert.deepEqual(spindleSliderRange(24000, 6000), { min: 6000, max: 24000, step: 100 });
     assert.deepEqual(spindleSliderRange(1000, 0), { min: 10, max: 1000, step: 10 });

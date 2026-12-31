@@ -24,7 +24,7 @@ test('a prerelease is published under the next tag, not latest', () => {
     }
 });
 
-test('the helper prints the src folder and a .cncrc entry', () => {
+test('[INS-02] the helper prints the src folder and a .cncrc entry', () => {
     const run = (...args) => execFileSync(process.execPath, [bin, ...args], { encoding: 'utf8' }).trim();
     assert.equal(run(), `${root}src/`);
     assert.equal(run('--version'), pkg.version);

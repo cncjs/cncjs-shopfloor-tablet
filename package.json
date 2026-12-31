@@ -25,7 +25,13 @@
     "tag": "next"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node --test test/e2e/*.e2e.mjs",
+    "test:plan": "node tools/check-test-plan.mjs",
+    "mock": "node test/e2e/mock/server.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
   },
   "keywords": [
     "cncjs",

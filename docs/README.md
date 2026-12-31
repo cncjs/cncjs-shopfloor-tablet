@@ -29,3 +29,5 @@ The shopfloor tablet is a touch screen for [cncjs](https://github.com/cncjs/cncj
 - **Each device keeps its own settings**: colors, steps, language. Probes are the exception: they are kept on the cncjs server, so every device sees the same ones.
 
 > The screenshots show a tablet in landscape (1138 × 712) and a phone (390 × 844), mostly in dark mode. Your screen may look a little different, but the controls are the same.
+
+**Testing a beta?** The [test plan](testing/test-plan.md) lists what to check on a real machine, and how to report what you find.

@@ -20,6 +20,12 @@ body:
     validations:
       required: true
   - type: input
+    id: test-case
+    attributes:
+      label: Test plan case
+      description: If you found it while running the [test plan](https://github.com/cncjs/cncjs-shopfloor-tablet/blob/next/docs/testing/test-plan.md), its ID, e.g. JOG-07.
+      placeholder: e.g. JOG-07
+  - type: input
     id: version
     attributes:
       label: Tablet UI version

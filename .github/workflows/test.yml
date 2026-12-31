@@ -8,15 +8,55 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older runs.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  unit:
+    name: unit (node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        node: [18, 22]
+        node: [18, 20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      # No install: the unit tests have no dependencies. They include the
+      # test plan check and the translation checks.
       - run: npm test
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # What npm would publish: only bin/ and src/, nothing from test/ or docs/.
+      - run: |
+          npm pack --dry-run --json > pack.json
+          node -e "
+            const files = require('./pack.json')[0].files.map((f) => f.path);
+            const stray = files.filter((f) => !/^(bin|src)\//.test(f) && !/^(package\.json|README\.md|LICENSE)$/.test(f));
+            if (stray.length) { console.error('Unexpected files in the package:', stray); process.exit(1); }
+            console.log(files.length + ' files in the package');
+          "
