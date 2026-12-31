@@ -38,7 +38,7 @@ function harness() {
     return { jog, sent, advance, cancels: () => cancels, ticking: () => tick !== null };
 }
 
-test('holding keeps at most half a second of travel queued', () => {
+test('[JOG-11] holding keeps at most half a second of travel queued', () => {
     const { jog, sent, advance } = harness();
     jog.start({ X: 1 }, { feedMm: 1200 });
     assert.equal(sent.length, MAX_AHEAD_SECONDS / PIECE_SECONDS, 'two pieces to start smoothly');
@@ -48,7 +48,7 @@ test('holding keeps at most half a second of travel queued', () => {
     assert.ok(sent.every((line) => line === '$J=G91 G21 X5 F1200'));
 });
 
-test('letting go cancels once and stops sending', () => {
+test('[JOG-11] letting go cancels once and stops sending', () => {
     const { jog, sent, advance, cancels, ticking } = harness();
     jog.start({ Y: -1 }, { feedMm: 600 });
     advance(500);
@@ -70,7 +70,7 @@ test('a second start while held is ignored', () => {
     assert.ok(sent.every((line) => line.includes('X5')));
 });
 
-test('after a stall (page frozen), the queue restarts from now, not with a backlog', () => {
+test('[JOG-12] after a stall (page frozen), the queue restarts from now, not with a backlog', () => {
     const sent = [];
     let clock = 0;
     let tick = null;

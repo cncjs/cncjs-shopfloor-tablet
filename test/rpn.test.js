@@ -11,7 +11,7 @@ function keys(calc, ...list) {
     return list.reduce(press, calc);
 }
 
-test('25.4 Enter 2 ÷ gives 12.7, as in the v2 tablet', () => {
+test('[POS-01] 25.4 Enter 2 ÷ gives 12.7, as in the v2 tablet', () => {
     const calc = keys(emptyCalculator(), '2', '5', '.', '4', 'enter', '2', '/');
     assert.equal(currentValue(calc), 12.7);
 });
@@ -29,7 +29,7 @@ test('division by zero is ignored', () => {
     assert.deepEqual(calc.stack, [6]);
 });
 
-test('sign, decimal point and backspace edit the entry', () => {
+test('[POS-04] sign, decimal point and backspace edit the entry', () => {
     assert.equal(currentValue(keys(emptyCalculator(), '1', '2', 'sign')), -12);
     assert.equal(keys(emptyCalculator(), '.', '5').entry, '0.5');
     assert.equal(keys(emptyCalculator(), '1', '.', '.', '2').entry, '1.2', 'one decimal point only');
@@ -44,7 +44,7 @@ test('a calculator started with the current position is replaced by the first di
     assert.equal(keys(calc, 'enter', '2', '+').stack[0], 14.5, 'or used as an operand after Enter');
 });
 
-test('swap and clear', () => {
+test('[POS-04] swap and clear', () => {
     const calc = keys(emptyCalculator(), '1', 'enter', '2', 'swap');
     assert.deepEqual(calc.stack, [2, 1]);
     assert.deepEqual(keys(calc, 'clear'), emptyCalculator());
