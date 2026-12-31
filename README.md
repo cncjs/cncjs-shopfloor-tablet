@@ -121,17 +121,26 @@ v3 has no build step. The browser loads the files in `src/` as they are, so cncj
 
 3. Restart cncjs and open `http://<host>:8000/tablet/`. After changing a file, reload the page.
 
-Pull requests go to the `next` branch.
+Pull requests go to the `next` branch; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Tests
 
-Run the unit tests with Node.js 18 or later (no `npm install` needed, there are no dependencies):
+There are three kinds:
+
+- **Unit tests** for the logic, with Node.js 18 or later and nothing to install. They also check that the [test plan](docs/testing/test-plan.md) and the tests agree.
+- **End-to-end tests** that drive the page in Chromium against a mock cncjs (`test/e2e/mock/`). They need Playwright: `npm install`, then `npx playwright install chromium`.
+- **The manual [test plan](docs/testing/test-plan.md)**, for a real machine before a beta or a release.
 
 ```bash
-npm test
+npm test                 # unit tests
+npm run test:e2e         # end-to-end tests
+npm run test:plan        # which plan cases have tests
+npm run mock             # the mock cncjs on http://127.0.0.1:8765/tablet/, to look around
 ```
 
-To run a single test file: `node --test test/connection.test.js`.
+To run a single file: `node --test test/connection.test.js` or `node --test test/e2e/jog.e2e.mjs`. To watch the browser: `HEADED=1 npm run test:e2e`. To use an installed Chrome instead of Playwright's: `CHROME_PATH=/usr/bin/google-chrome`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how pull requests are checked.
 
 ## Credits
 
