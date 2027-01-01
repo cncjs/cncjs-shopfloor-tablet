@@ -51,6 +51,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
     offlineFallback: 'cncjs',
     // Toolpath preview: 'top' or 'angle'.
     toolpathView: 'top',
+    // Where cncjs is, e.g. '/cnc/' behind a proxy; '' finds it by itself (see cnc-root.js).
+    // Set with ?root=/cnc/ in the address, cleared with ?root=auto.
+    cncRoot: '',
     // Language: 'auto' follows cncjs (then the browser), or a code from i18n.js LANGUAGES.
     language: 'auto',
     // Run tab card: 'toolpath' (the preview) or 'gcode' (the listing).

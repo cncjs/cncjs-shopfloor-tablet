@@ -47,10 +47,12 @@ export class CncConnection {
      * @brief Creates the adapter.
      * @param options.io - the Socket.IO client; cncjs serves it as the global `io`
      * @param options.model - the machine model to keep up to date
+     * @param options.socketPath - where cncjs serves Socket.IO, e.g. '/cnc/socket.io' (see cnc-root.js)
      */
-    constructor({ io, model }) {
+    constructor({ io, model, socketPath = '/socket.io' }) {
         this.io = io;
         this.model = model;
+        this.socketPath = socketPath;
         this.socket = null;
         // Port this client is subscribed to on the server.
         this.attachedPort = '';
@@ -65,7 +67,7 @@ export class CncConnection {
     connect(token) {
         this.disconnect();
         this.token = token;
-        const socket = this.io.connect('', { query: 'token=' + token });
+        const socket = this.io.connect('', { path: this.socketPath, query: 'token=' + token });
         this.socket = socket;
         this.model.patch('server', { status: 'connecting', reason: '' });
 

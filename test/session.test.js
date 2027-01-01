@@ -64,10 +64,25 @@ test('loginUrl returns to the given path', () => {
 
 test('apiGet sends the bearer token and throws on errors', async () => {
     const ok = fakeFetch(200, 'dark');
-    assert.equal(await apiGet('/api/state?key=colorMode', 'tok', ok), 'dark');
+    assert.equal(await apiGet('/api/state?key=colorMode', { token: 'tok', fetchFn: ok }), 'dark');
+    assert.equal(ok.calls[0][0], '/api/state?key=colorMode');
     assert.equal(ok.calls[0][1].headers.Authorization, 'Bearer tok');
 
-    await assert.rejects(apiGet('/api/state?key=x', 'tok', fakeFetch(404, {})), /404/);
+    await assert.rejects(apiGet('/api/state?key=x', { token: 'tok', fetchFn: fakeFetch(404, {}) }), /404/);
+});
+
+test('[ROOT-03] under a cncjs root, sign-in, login and API calls go below it', async () => {
+    const fetchFn = fakeFetch(200, { enabled: false, token: 'fresh' });
+    await signIn({ token: 'old', root: '/cnc/', fetchFn });
+    assert.equal(fetchFn.calls[0][0], '/cnc/api/signin');
+    assert.equal(loginUrl('/cnc/tablet/', '/cnc/'), '/cnc/?continue=%2Fcnc%2Ftablet%2F');
+    const get = fakeFetch(200, 'dark');
+    await apiGet('/api/state?key=colorMode', { token: 't', root: '/cnc/', fetchFn: get });
+    assert.equal(get.calls[0][0], '/cnc/api/state?key=colorMode');
+    const { apiRequest } = await import('../src/js/session.js');
+    const req = fakeFetch(200, {});
+    await apiRequest('/api/watch/files', { token: 't', root: '/cnc/', method: 'POST', json: {}, fetchFn: req });
+    assert.equal(req.calls[0][0], '/cnc/api/watch/files');
 });
 
 test('apiRequest sends JSON or raw bodies and reports the server message', async () => {

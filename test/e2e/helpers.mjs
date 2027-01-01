@@ -43,9 +43,10 @@ export async function setup(serverOptions = {}) {
      * @param options.settings - device settings to start with; connected to the mock port by default.
      *        Pass null to start without settings (the connect screen).
      * @param options.colorScheme - 'light' or 'dark'
+     * @param options.url - the page to open, the mock's tablet address by default
      * @return {Promise} resolving to a Playwright page with page.errors (page errors and console errors)
      */
-    async function open({ hash = '', query = '', viewport = TABLET, settings = {}, colorScheme = 'light' } = {}) {
+    async function open({ hash = '', query = '', viewport = TABLET, settings = {}, colorScheme = 'light', url = server.tabletUrl } = {}) {
         const context = await browser.newContext({ viewport, colorScheme, hasTouch: true });
         contexts.push(context);
         if (settings !== null) {
@@ -65,7 +66,7 @@ export async function setup(serverOptions = {}) {
                 page.errors.push('console: ' + msg.text());
             }
         });
-        await page.goto(`${server.url}/tablet/${query ? '?' + query : ''}${hash ? '#/' + hash : ''}`);
+        await page.goto(`${url}${query ? '?' + query : ''}${hash ? '#/' + hash : ''}`);
         if (settings !== null) {
             // Connected: the state pill shows a machine state (or a lost port), not Offline or Connecting.
             await page.waitForFunction(() => /Idle|Alarm|Hold|Run|Door|lost/i.test(document.querySelector('#state-pill')?.textContent || ''));

@@ -22,6 +22,9 @@ Another program may have the port, e.g. a second cncjs, or a serial monitor. Clo
 **The port says "in use".**
 Another device, often the full cncjs interface, already opened it. That's fine: pick it and connect, and both share the machine.
 
+**"The cncjs server did not provide Socket.IO" behind a proxy.**
+The tablet looks for cncjs in each folder above its own address, deepest first. If your proxy hides that, tell it where cncjs is once, in the address: `https://shop.example/cnc/tablet/?root=/cnc/`. The device keeps it. To go back to searching, open the page with `?root=auto`.
+
 ## Files
 
 **The Files tab says cncjs has no watch folder.**
