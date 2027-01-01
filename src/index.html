@@ -21,7 +21,6 @@
     <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/app.css">
-    <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="js/main.js"></script>
 </head>
 <body data-layout="phone" data-tab="connect">
@@ -109,7 +108,7 @@
             </div>
             <p id="connect-error" class="label" style="color: var(--danger)" role="alert" hidden></p>
             <button id="connect-button" type="button" class="btn primary large">Connect</button>
-            <a href="/" class="label" style="color: var(--accent); text-align: center">Open the full cncjs interface</a>
+            <a id="full-cncjs-link" href="/" class="label" style="color: var(--accent); text-align: center">Open the full cncjs interface</a>
         </section>
 
         <section class="panel jog-panel" data-panel="jog" aria-label="Jog" hidden>

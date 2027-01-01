@@ -3,7 +3,8 @@
  *
  * It serves the tablet from src/ at /tablet/, the fake Socket.IO client in
  * this folder at /socket.io/socket.io.js, and the parts of the cncjs REST API
- * the tablet uses. The machine itself is simulated in the fake client
+ * the tablet uses. The tablet can be mounted elsewhere (mount), and the whole
+ * server put behind a prefix like a reverse proxy would (prefix). The machine itself is simulated in the fake client
  * (socket.io.js), so each page has its own machine; its scenario is chosen
  * with query parameters, e.g. /tablet/?mock=alarm (see socket.io.js).
  *
@@ -11,8 +12,8 @@
  * uploads don't change the repository.
  *
  * Run it by hand to look at the tablet without a machine:
- *   node test/e2e/mock/server.mjs [port]     (default 8765)
- * then open http://127.0.0.1:8765/tablet/
+ *   node test/e2e/mock/server.mjs [port] [prefix]     (default 8765, no prefix)
+ * then open http://127.0.0.1:8765/tablet/ (with a prefix /cnc: /cnc/tablet/)
  */
 
 import { createServer } from 'node:http';
@@ -52,10 +53,14 @@ const MACROS = [
  * @param options.watchConfigured - false makes /api/watch/status say there is no watch folder
  * @param options.state - initial cncjs state store, e.g. { probe: { version: 1, profiles: [...] } }
  * @param options.offlineFallback - when set, the start page / carries this connectionRecovery setting
- * @return {Promise} resolving to { url, port, watchDir, close }
+ * @param options.mount - where the tablet is mounted, '/tablet/' by default
+ * @param options.prefix - a path prefix in front of everything, like a reverse proxy, e.g. '/cnc'; '' for none
+ * @param options.htmlFallback - true: unknown paths answer 200 with an HTML page instead of 404
+ * @return {Promise} resolving to { url, tabletUrl, port, watchDir, close }
  */
 export async function startMockServer({
-    port = 0, listDelay = 3000, colorMode = 'system', watchConfigured = true, offlineFallback, state: initialState = {}
+    port = 0, listDelay = 3000, colorMode = 'system', watchConfigured = true, offlineFallback, state: initialState = {},
+    mount = '/tablet/', prefix = '', htmlFallback = false
 } = {}) {
     const watchDir = mkdtempSync(join(tmpdir(), 'tablet-watch-'));
     cpSync(FIXTURES, watchDir, { recursive: true });
@@ -78,7 +83,11 @@ export async function startMockServer({
 
     const server = createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
-        const path = url.pathname;
+        // Behind a prefix, only paths under it reach cncjs, without the prefix.
+        if (prefix && !(url.pathname + '/').startsWith(prefix + '/')) {
+            return notFound(res);
+        }
+        const path = url.pathname.slice(prefix.length) || '/';
         const body = await readBody(req);
         const json = (obj, code = 200) => {
             res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -127,12 +136,12 @@ export async function startMockServer({
             if (path === '/socket.io/socket.io.js') {
                 return sendFile(res, join(HERE, 'socket.io.js'));
             }
-            if (path === '/tablet') {
-                res.writeHead(301, { Location: '/tablet/' });
+            if (path + '/' === mount) {
+                res.writeHead(301, { Location: prefix + mount });
                 return res.end();
             }
-            if (path.startsWith('/tablet/')) {
-                const file = inside(SRC, decodeURIComponent(path.slice('/tablet/'.length)) || 'index.html');
+            if (path.startsWith(mount)) {
+                const file = inside(SRC, decodeURIComponent(path.slice(mount.length)) || 'index.html');
                 return file && existsSync(file) && statSync(file).isFile() ? sendFile(res, file) : notFound(res);
             }
             if (path === '/') {
@@ -141,6 +150,10 @@ export async function startMockServer({
                 const script = cfg ? `<script id="cncjs-config" type="application/json">${cfg}</script>` : '';
                 res.writeHead(200, { 'Content-Type': 'text/html' });
                 return res.end(`<!DOCTYPE html><html><head>${script}</head><body>cncjs</body></html>`);
+            }
+            if (htmlFallback) {
+                res.writeHead(200, { 'Content-Type': 'text/html' });
+                return res.end('<!DOCTYPE html><html><body>cncjs</body></html>');
             }
             return notFound(res);
         } catch (err) {
@@ -152,6 +165,7 @@ export async function startMockServer({
     const actual = server.address().port;
     return {
         url: `http://127.0.0.1:${actual}`,
+        tabletUrl: `http://127.0.0.1:${actual}${prefix}${mount}`,
         port: actual,
         watchDir,
         close: () => new Promise((ok) => {
@@ -193,8 +207,8 @@ function notFound(res) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const server = await startMockServer({ port: Number(process.argv[2] || 8765) });
-    console.log(`Mock cncjs at ${server.url}/tablet/  (watch folder: ${server.watchDir})`);
+    const server = await startMockServer({ port: Number(process.argv[2] || 8765), prefix: process.argv[3] || '' });
+    console.log(`Mock cncjs at ${server.tabletUrl}  (watch folder: ${server.watchDir})`);
     const stop = () => server.close().then(() => process.exit(0));
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);

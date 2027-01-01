@@ -9,6 +9,8 @@
  * login page, which sends them back here afterwards.
  */
 
+import { cncUrl } from './cnc-root.js';
+
 const STORE_KEY = 'cnc';
 
 /**
@@ -29,13 +31,14 @@ export function readStoredToken(storage = globalThis.localStorage) {
 /**
  * @brief Signs in to the cncjs server, presenting a stored token if there is one.
  * @param options.token - token to present; read from localStorage when omitted
+ * @param options.root - the cncjs root, '/' by default (see cnc-root.js)
  * @param options.fetchFn - fetch implementation, for tests
  * @return {Promise} resolving to { ok: true, token, accountsEnabled } or { ok: false, status }
  */
-export async function signIn({ token = readStoredToken(), fetchFn = globalThis.fetch } = {}) {
+export async function signIn({ token = readStoredToken(), root = '/', fetchFn = globalThis.fetch } = {}) {
     let res;
     try {
-        res = await fetchFn('/api/signin', {
+        res = await fetchFn(cncUrl(root, '/api/signin'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ token })
@@ -53,22 +56,24 @@ export async function signIn({ token = readStoredToken(), fetchFn = globalThis.f
 /**
  * @brief Builds the URL of the cncjs login page that returns to this page after sign-in.
  * @param path - the path to come back to, the current page by default
+ * @param root - the cncjs root, '/' by default; its start page has the login
  * @return the login URL
  */
-export function loginUrl(path = globalThis.location?.pathname || '/') {
-    return '/?continue=' + encodeURIComponent(path);
+export function loginUrl(path = globalThis.location?.pathname || '/', root = '/') {
+    return cncUrl(root, '/') + '?continue=' + encodeURIComponent(path);
 }
 
 /**
  * @brief Sends an authenticated GET request to the cncjs REST API.
- * @param path - API path, e.g. '/api/state?key=colorMode'
- * @param token - session token
- * @param fetchFn - fetch implementation, for tests
+ * @param path - API path as cncjs serves it at the top, e.g. '/api/state?key=colorMode'
+ * @param options.token - session token
+ * @param options.root - the cncjs root, '/' by default (see cnc-root.js)
+ * @param options.fetchFn - fetch implementation, for tests
  * @return {Promise} resolving to the parsed JSON body
  * @throws when the server answers with an error status
  */
-export async function apiGet(path, token, fetchFn = globalThis.fetch) {
-    const res = await fetchFn(path, { headers: { Authorization: 'Bearer ' + token } });
+export async function apiGet(path, { token, root = '/', fetchFn = globalThis.fetch } = {}) {
+    const res = await fetchFn(cncUrl(root, path), { headers: { Authorization: 'Bearer ' + token } });
     if (!res.ok) {
         throw new Error(`GET ${path} failed: ${res.status}`);
     }
@@ -81,8 +86,9 @@ export async function apiGet(path, token, fetchFn = globalThis.fetch) {
  * cncjs answers errors with { msg }; that text becomes the error message, and
  * the HTTP status is kept on the error as `status`.
  *
- * @param path - API path, e.g. '/api/watch/files'
+ * @param path - API path as cncjs serves it at the top, e.g. '/api/watch/files'
  * @param options.token - session token
+ * @param options.root - the cncjs root, '/' by default (see cnc-root.js)
  * @param options.method - 'GET', 'POST', 'PUT' or 'DELETE'
  * @param options.json - a body to send as JSON
  * @param options.body - a raw body (e.g. a File), sent as application/octet-stream
@@ -90,7 +96,7 @@ export async function apiGet(path, token, fetchFn = globalThis.fetch) {
  * @return {Promise} resolving to the parsed JSON body (null when there is none)
  * @throws an Error with `status` when the server answers with an error status
  */
-export async function apiRequest(path, { token, method = 'GET', json, body, fetchFn = globalThis.fetch } = {}) {
+export async function apiRequest(path, { token, root = '/', method = 'GET', json, body, fetchFn = globalThis.fetch } = {}) {
     const headers = { Authorization: 'Bearer ' + token };
     let payload;
     if (json !== undefined) {
@@ -100,7 +106,7 @@ export async function apiRequest(path, { token, method = 'GET', json, body, fetc
         headers['Content-Type'] = 'application/octet-stream';
         payload = body;
     }
-    const res = await fetchFn(path, { method, headers, body: payload });
+    const res = await fetchFn(cncUrl(root, path), { method, headers, body: payload });
     let data = null;
     try {
         data = await res.json();

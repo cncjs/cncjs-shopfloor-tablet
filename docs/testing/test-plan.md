@@ -354,14 +354,15 @@ For each controller you can test: connect, jog, zero, MDI, spindle sheet, load a
 
 ## 19. Running under a subpath (ROOT)
 
-For the planned change that finds the cncjs root by itself (see PR #51). Until that change is in, expect ROOT-02 to ROOT-04 to fail.
+The tablet finds where cncjs is by itself: it tries each folder above the page, deepest first, until one serves the Socket.IO client. `?root=/cnc/` in the address overrides that on a device, `?root=auto` goes back to searching.
 
 | ID | P | Steps | Expected | Auto |
 |---|---|---|---|---|
-| ROOT-01 | P1 | The usual mount, `/tablet`. | Works as before. | MAN |
-| ROOT-02 | P2 | Mount it deeper: `--mount /ui/tablet:…`. Open `/ui/tablet/`. | It connects, lists files and runs MDI. | MAN |
-| ROOT-03 | P2 | Behind a proxy that strips a prefix: Caddy `handle_path /cnc/* { reverse_proxy localhost:8000 }`. Open `/cnc/tablet/`. | It connects, lists files, runs MDI. The "full cncjs interface" link points to `/cnc/`. | MAN |
+| ROOT-01 | P1 | The usual mount, `/tablet`. | Works as before. | E2E, UNIT |
+| ROOT-02 | P2 | Mount it deeper: `--mount /ui/tablet:…`. Open `/ui/tablet/`. | It connects, lists files and runs MDI. | E2E, UNIT |
+| ROOT-03 | P2 | Behind a proxy that strips a prefix: Caddy `handle_path /cnc/* { reverse_proxy localhost:8000 }`. Open `/cnc/tablet/`. | It connects, lists files, runs MDI. The "full cncjs interface" link points to `/cnc/`. | E2E, UNIT |
 | ROOT-04 | P2 | cncjs itself on a subpath (with cncjs's subpath support), tablet mounted under it, e.g. `/cnc/tablet/`. | It connects, lists files, runs MDI. Sign-in with accounts on returns to the tablet. | MAN |
+| ROOT-05 | P3 | Open the tablet with `?root=/cnc/`, then reload without it. Then open it with `?root=auto`. | The override is kept on this device across reloads; `?root=auto` goes back to finding cncjs by itself. | E2E, UNIT |
 
 ## 20. Usability and accessibility (UX)
 

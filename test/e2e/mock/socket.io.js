@@ -15,9 +15,13 @@
  *   window.__commands  'command' calls, as text
  *   window.__fed       probe lines the simulated feeder ran, with expressions filled in
  *   window.__sockets   the sockets, e.g. to call disconnectForTest()
+ *   window.__ioOptions the options of each io.connect() call, e.g. its path
  * window.__probePin = true turns the probe input on (seen with the next status report).
  */
 (function () {
+  // The cncjs root this client was served from, e.g. '/cnc/' behind a proxy: the API is next to it.
+  var base = (document.currentScript && document.currentScript.src || '/socket.io/socket.io.js').replace(/socket\.io\/socket\.io\.js.*$/, '');
+  window.__ioOptions = [];
   var params = new URLSearchParams(location.search);
   var scenario = params.get('mock') || 'idle';
   window.__cmds = [];
@@ -153,7 +157,8 @@
   }
   var io = function () { return io.connect(); };
   window.io = io;
-  io.connect = function () {
+  io.connect = function (url, options) {
+      window.__ioOptions.push(options || {});
       var handlers = {};
       var s = {
         connected: false,
@@ -200,7 +205,7 @@
               setTimeout(function () { report(s); }, 20);
             }
             if (a[1] === 'macro:run') {
-              fetch('/api/macros').then(function (r) { return r.json(); }).then(function (d) {
+              fetch(base + 'api/macros').then(function (r) { return r.json(); }).then(function (d) {
                 var m = d.records.find(function (x) { return x.id === a[2]; });
                 window.__macroContext = a[3];
                 m.content.split('\n').filter(Boolean).forEach(function (line) {
@@ -213,7 +218,7 @@
             if (a[1] === 'unlock') { s.receive('serialport:read', '[MSG:Caution: Unlocked]'); s.receive('serialport:read', 'ok'); activeState = 'Idle'; setTimeout(function () { report(s); }, 20); }
             if (a[1] === 'watchdir:load') {
               var file = a[2], done = a[3];
-              fetch('/api/watch/file?file=' + encodeURIComponent(file)).then(function (r) { return r.json(); }).then(function (d) {
+              fetch(base + 'api/watch/file?file=' + encodeURIComponent(file)).then(function (r) { return r.json(); }).then(function (d) {
                 var lines = d.data.split('\n').filter(function (l) { return l.trim().length > 0; });
                 job = { name: file, text: d.data, total: lines.length, received: 0, workflow: 'idle', startTime: 0, finishTime: 0, holdReason: null, timer: job.timer,
                   m6: lines.findIndex(function (l) { return /M6/.test(l); }) };

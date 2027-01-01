@@ -5,6 +5,7 @@
 import { createModel } from './model.js';
 import { CncConnection } from './connection.js';
 import { signIn, loginUrl, apiRequest } from './session.js';
+import { findCncRoot, loadSocketIoClient, cncUrl } from './cnc-root.js';
 import { createSettings } from './settings.js';
 import { initLanguage, t, translatePage } from './i18n.js';
 import { applyPositionColors } from './position-colors.js';
@@ -70,30 +71,39 @@ async function boot() {
     colorMode.apply();
     applyPositionColors(settings);
 
+    // Where cncjs is: usually /, but the tablet may be mounted deeper or sit behind a proxy.
+    const found = await findCncRoot({ pathname: window.location.pathname, search: window.location.search, saved: settings.get().cncRoot });
+    if (found.save !== undefined) {
+        settings.update({ cncRoot: found.save });
+    }
+    const { root } = found;
+    document.getElementById('full-cncjs-link')?.setAttribute('href', root);
+    await loadSocketIoClient(root);
+
     if (typeof window.io !== 'function') {
         showFatal(t('The cncjs server did not provide Socket.IO. Open this page from the cncjs server, e.g. http://cnc-pi:8000/tablet/.'));
         return;
     }
 
-    const session = await signIn();
+    const session = await signIn({ root });
     if (!session.ok) {
         if (session.status === 401) {
             // cncjs has user accounts enabled: sign in there, then come back.
-            window.location.replace(loginUrl());
+            window.location.replace(loginUrl(window.location.pathname, root));
             return;
         }
         showFatal(t('Cannot reach the cncjs server. Check that cncjs is running, then reload this page.'));
         return;
     }
 
-    colorMode.setToken(session.token);
+    colorMode.setSession({ token: session.token, root });
     colorMode.refreshFromCncjs();
 
-    const connection = new CncConnection({ io: window.io, model });
+    const connection = new CncConnection({ io: window.io, model, socketPath: cncUrl(root, '/socket.io') });
     mountHeader({ model, connection, fullscreen, settings });
     mountConnectPanel({ model, connection, settings });
     const confirm = createConfirm();
-    const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token });
+    const api = (path, options = {}) => apiRequest(path, { ...options, token: session.token, root });
     mountJogPanel({ model, connection, settings, confirm });
     mountFilesPanel({ model, connection, settings, router, confirm, api });
     const runPanel = mountRunPanel({ model, connection, confirm, settings });
@@ -112,7 +122,7 @@ async function boot() {
     const isControlled = () => Boolean(window.navigator.serviceWorker?.controller);
     const offline = { getCncjsValue: () => cncjsOfflineFallback, isControlled };
     mountSettingsPanel({ model, connection, settings, installer, offline, version: VERSION });
-    readCncjsOfflineFallback('/').then((value) => {
+    readCncjsOfflineFallback(cncUrl(root, '/')).then((value) => {
         cncjsOfflineFallback = value;
         settings.update({}); // refresh the explanation in Settings
     });
@@ -133,7 +143,7 @@ async function boot() {
     });
     model.subscribe(['server'], (server) => {
         if (server.status === 'error' && isAuthError(server.reason)) {
-            window.location.replace(loginUrl());
+            window.location.replace(loginUrl(window.location.pathname, root));
         }
     });
 

@@ -59,6 +59,8 @@ For example `http://cnc-pi:8000/tablet/` or `http://192.168.1.20:8000/tablet/`.
 
 > **User accounts:** if cncjs asks you to sign in, sign in to the full cncjs interface first, in the same browser. The tablet uses that session.
 
+> **Another address:** the mount point can be deeper than `/tablet` (e.g. `/ui/tablet`), and cncjs can sit behind a reverse proxy under a prefix (e.g. `https://shop.example/cnc/tablet/`). The tablet finds cncjs by itself. If it doesn't, see [Troubleshooting](troubleshooting.md#connecting).
+
 ## Connect
 
 The first time, the tablet shows the connect screen.

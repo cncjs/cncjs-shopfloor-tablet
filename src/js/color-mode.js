@@ -34,11 +34,12 @@ export function resolveColorMode(choice, cncjsMode, prefersDark) {
  * @param options.settings - the settings store
  * @param options.win - the window, for matchMedia and visibility changes
  * @param options.fetchFn - fetch implementation, for tests
- * @return an object with apply(), setToken() and refreshFromCncjs()
+ * @return an object with apply(), setSession() and refreshFromCncjs()
  */
 export function createColorMode({ settings, win = globalThis.window, fetchFn = globalThis.fetch }) {
     const media = win?.matchMedia?.('(prefers-color-scheme: dark)');
     let token = '';
+    let root = '/';
     // null until cncjs has answered; until then the mode applied last time stands.
     let cncjsMode = null;
 
@@ -70,7 +71,7 @@ export function createColorMode({ settings, win = globalThis.window, fetchFn = g
             return;
         }
         try {
-            const value = await apiGet('/api/state?key=colorMode', token, fetchFn);
+            const value = await apiGet('/api/state?key=colorMode', { token, root, fetchFn });
             cncjsMode = typeof value === 'string' ? value : 'system';
         } catch {
             // cncjs answers 404 when the color mode was never saved: use the device preference.
@@ -89,14 +90,16 @@ export function createColorMode({ settings, win = globalThis.window, fetchFn = g
     });
 
     /**
-     * @brief Sets the session token used to read the cncjs color mode.
-     * @param value - session token from signIn()
+     * @brief Sets the session used to read the cncjs color mode.
+     * @param session.token - session token from signIn()
+     * @param session.root - the cncjs root (see cnc-root.js)
      */
-    function setToken(value) {
-        token = value || '';
+    function setSession(session) {
+        token = session.token || '';
+        root = session.root || '/';
     }
 
-    return { apply, setToken, refreshFromCncjs };
+    return { apply, setSession, refreshFromCncjs };
 }
 
 /**
